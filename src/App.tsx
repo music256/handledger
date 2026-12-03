@@ -1,11 +1,12 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Database, Layers3, Plus, Spade, Trash2, X } from 'lucide-react'
+import { BarChart3, Database, FolderOpen, Layers3, Plus, Spade, Trash2, X } from 'lucide-react'
 import { version } from '../package.json'
 import Dashboard from './dashboard/Dashboard'
 import Review from './review/Review'
 import CloudSync from './cloud/CloudSync'
 import type { CloudOperation, CloudProgress } from './cloud/transfer'
 import type { Answer, Order } from './protocol'
+import { IMPORT_HISTORY_KEY, readImportHistory, type FileImportEntry, type ImportStake } from './importHistory'
 import type { HandMeta, ImportProgress, Lang, ParsedHand, ReviewFilter, Site, Unit } from './types'
 
 const INITIAL:ImportProgress={busy:false,done:0,total:0,imported:0,duplicates:0,skipped:0}
@@ -18,8 +19,8 @@ const SUPPORT='🛡️ รองรับไฟล์ Hand History ของ Nat
 const windowsInOrder:WindowKey[]=['all','today','24h','7d','30d','session','custom']
 const stake=(m:HandMeta)=>JSON.stringify([m.sb,m.bb])
 const stakeAmount=(n:number)=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:8})
-const blindLabel=(m:HandMeta)=>stakeAmount(m.sb)+'/'+stakeAmount(m.bb)
-const stakeLabel=(m:HandMeta)=>m.bb>0?'NL'+Number((m.bb*100).toPrecision(10)).toLocaleString('en-US',{maximumFractionDigits:8}):blindLabel(m)
+const blindLabel=(m:Pick<HandMeta,'sb'|'bb'>)=>stakeAmount(m.sb)+'/'+stakeAmount(m.bb)
+const stakeLabel=(m:Pick<HandMeta,'sb'|'bb'>)=>m.bb>0?'NL'+Number((m.bb*100).toPrecision(10)).toLocaleString('en-US',{maximumFractionDigits:8}):blindLabel(m)
 
 export default function App(){
  const [lang,setLang]=useState<Lang>(()=>saved('lang')==='en'?'en':'th')
@@ -33,6 +34,11 @@ export default function App(){
  const [hands,setHands]=useState<HandMeta[]>([])
  const [ready,setReady]=useState(false)
  const [clearing,setClearing]=useState(false)
+ const [history,setHistory]=useState(readImportHistory)
+ const [historyStorageError,setHistoryStorageError]=useState(false)
+ const historyRef=useRef(history)
+ const [importTotal,setImportTotal]=useState(0)
+ const [importKind,setImportKind]=useState<'files'|'text'>('files')
  const [progress,setProgress]=useState<ImportProgress>(INITIAL)
  const [cloudProgress,setCloudProgress]=useState<CloudProgress|null>(null)
  const cloudBusy=Boolean(cloudProgress?.busy)
@@ -42,12 +48,35 @@ export default function App(){
  const worker=useRef<Worker|null>(null)
  const working=useRef(false)
  const fileInput=useRef<HTMLInputElement>(null)
+ const historyDialog=useRef<HTMLDialogElement>(null)
  const supportDialog=useRef<HTMLDialogElement>(null)
  const seq=useRef(0)
  const requests=useRef(new Map<number,{res:(h:ParsedHand|undefined)=>void;rej:(e:Error)=>void}>())
  const t=(th:string,en:string)=>lang==='th'?th:en
  useEffect(()=>{save('lang',lang);document.documentElement.lang=lang},[lang])
  useEffect(()=>save('unit',unit),[unit])
+ useEffect(()=>{
+  const refresh=(e:StorageEvent)=>{
+   if(e.key===IMPORT_HISTORY_KEY||e.key===null){
+    historyRef.current=readImportHistory()
+    setHistory(historyRef.current)
+    setHistoryStorageError(false)
+   }
+  }
+  window.addEventListener('storage',refresh)
+  return ()=>window.removeEventListener('storage',refresh)
+ },[])
+
+ function updateHistory(entry?:FileImportEntry){
+  const next=entry?[entry,...historyRef.current]:[]
+  historyRef.current=next
+  setHistory(next)
+  try{
+   if(entry)localStorage.setItem(IMPORT_HISTORY_KEY,JSON.stringify(next))
+   else localStorage.removeItem(IMPORT_HISTORY_KEY)
+   setHistoryStorageError(false)
+  }catch{setHistoryStorageError(true)}
+ }
 
  useEffect(()=>{
   let w:Worker
@@ -59,9 +88,10 @@ export default function App(){
    const m=e.data
    if(m.type==='meta'){for(const h of m.rows)data.current.set(h.key,h)}
    else if(m.type==='ready'){publish();setReady(true)}
+   else if(m.type==='file-imported'){updateHistory(m.entry)}
    else if(m.type==='progress'){
     working.current=m.progress.busy;setProgress(m.progress)
-    if(!m.progress.busy)publish()
+    if(!m.progress.busy){setImportTotal(data.current.size);publish()}
    }else if(m.type==='cloud-progress'){
     working.current=m.progress.busy;setCloudProgress(m.progress)
     if(!m.progress.busy&&m.progress.operation==='restore')publish()
@@ -69,7 +99,7 @@ export default function App(){
     const req=requests.current.get(m.id)
     if(req){requests.current.delete(m.id);if(m.error)req.rej(new Error(m.error));else req.res(m.hand)}
    }else if(m.type==='cleared'){
-    data.current.clear();publish();setClearing(false);setStakes('all');setProgress(INITIAL);setRequestedFilter(null)
+    updateHistory();data.current.clear();publish();setClearing(false);setStakes('all');setProgress(INITIAL);setRequestedFilter(null)
    }else if(m.type==='error'){
     setError(m.message);setClearing(false)
     setCloudProgress(p=>p?.busy?{...p,busy:false,phase:'done',error:'storage'}:p)
@@ -135,6 +165,7 @@ export default function App(){
  function importData(order:Extract<Order,{type:'import'}>){
   if(!ready||working.current||clearing||!worker.current||(!order.files?.length&&!order.text?.trim()))return
   working.current=true
+  setImportKind(order.files?.length?'files':'text')
   setError('');setTab('review');setProgress({...INITIAL,busy:true,total:order.files?.length??1})
   worker.current.postMessage(order)
  }
@@ -147,8 +178,8 @@ export default function App(){
   w.postMessage({type:'cloud',operation,ownerKey,total} satisfies Order)
  }
  function clear(){
-  if(!ready||working.current||clearing||!hands.length)return
-  if(!window.confirm(t('ลบประวัติแฮนทั้งหมดจากเบราว์เซอร์นี้หรือไม่? ไฟล์ต้นฉบับจะไม่ถูกลบ','Clear all saved hands from this browser? Your original files will not be removed.')))return
+  if(!ready||working.current||clearing||(!hands.length&&!history.length))return
+  if(!window.confirm(t('ล้างแฮนด์และประวัติไฟล์ที่นำเข้าในเบราว์เซอร์นี้หรือไม่? ไฟล์ต้นฉบับจะไม่ถูกลบ','Clear saved hands and import history in this browser? Your original files will not be removed.')))return
   setClearing(true);setError('');worker.current?.postMessage({type:'clear'} satisfies Order)
  }
 
@@ -196,14 +227,17 @@ export default function App(){
    </div>}
   </section>
   {error&&<p className="system-error" role="alert">{t('เปิดหรือนำเข้าข้อมูลไม่สำเร็จ','Unable to load or import data')}: {error} <button className="btn" onClick={()=>setError('')}>{t('ปิด','Dismiss')}</button></p>}
-  {!progress.busy&&!!(progress.done||progress.imported)&&<div className="import-result" role="status">{t('นำเข้า','Imported')} <strong>{progress.imported.toLocaleString()}</strong> · {t('ซ้ำ','Duplicates')} {progress.duplicates.toLocaleString()} · {t('อ่านไม่ได้','Skipped')} {(progress.skipped+(progress.failures??0)).toLocaleString()}</div>}
+  {!progress.busy&&!!(progress.done||progress.imported||progress.duplicates||progress.skipped||progress.failures)&&<div className="import-result" role="status">
+   {importKind==='files'?t('อัปโหลดล่าสุด:','Latest upload:'):t('วางข้อความล่าสุด:','Latest pasted import:')} {t('นำเข้าใหม่','New hands')} <strong>{progress.imported.toLocaleString()}</strong> · {t('ซ้ำ','Duplicates')} {progress.duplicates.toLocaleString()} · {t('อ่านไม่ได้','Unreadable')} {(progress.skipped+(progress.failures??0)).toLocaleString()} ({t(`รวมในเครื่องทั้งหมด ${importTotal.toLocaleString()} แฮนด์`,`${importTotal.toLocaleString()} hands stored locally in total`)})
+  </div>}
   {tab==='dash'&&<section id="dash-panel" role="tabpanel" aria-labelledby="tab-dashboard"><Dashboard hands={filtered} stakeLabels={visibleStakes} lang={lang} unit={unit} onReview={f=>{setRequestedFilter({...f});setTab('review')}}/></section>}
   <section id="review-panel" hidden={tab!=='review'} role="tabpanel" aria-labelledby="tab-review"><Review hands={filtered} lang={lang} unit={unit} setUnit={setUnit} loadHand={loadHand} importFiles={files=>importData({type:'import',files})} importText={text=>importData({type:'import',text})} progress={progress} requestedFilter={requestedFilter}/></section>
 
   <footer className="app-footer">
    <div className="footer-local">
     <span className="stored" aria-live="polite"><Database size={14}/> {ready?hands.length.toLocaleString():t('กำลังอ่าน…','Loading…')} {t('แฮนด์ที่เก็บไว้ในเครื่อง','hands stored locally')}</span>
-    <button type="button" className="btn danger" disabled={!ready||progress.busy||!hands.length||clearing||cloudBusy} onClick={clear}><Trash2 size={14}/> {t('ล้างข้อมูลที่บันทึก','Clear saved data')}</button>
+    <button type="button" className="btn" aria-haspopup="dialog" aria-controls="import-history-dialog" onClick={()=>historyDialog.current?.showModal()}><FolderOpen size={14}/> {t('ไฟล์ที่นำเข้า','Imported files')} ({history.length.toLocaleString()})</button>
+    <button type="button" className="btn danger" disabled={!ready||progress.busy||(!hands.length&&!history.length)||clearing||cloudBusy} onClick={clear}><Trash2 size={14}/> {t('ล้างข้อมูลที่บันทึก','Clear saved data')}</button>
    </div>
    <div className="footer-actions">
     <div className="footer-sync">
@@ -214,6 +248,20 @@ export default function App(){
    </div>
   </footer>
  </main>
+ <dialog className="coffee-dialog import-history-dialog" id="import-history-dialog" ref={historyDialog} aria-labelledby="import-history-title">
+  <header><h2 id="import-history-title">{t('ไฟล์ที่นำเข้า','Imported files')} ({history.length.toLocaleString()})</h2>
+   <button type="button" className="btn" autoFocus aria-label={t('ปิด','Close')} onClick={()=>historyDialog.current?.close()}><X size={17}/></button>
+  </header>
+  <p>{t('บันทึกเฉพาะไฟล์ที่นำเข้าบนเบราว์เซอร์นี้ตั้งแต่มีฟีเจอร์นี้','Includes only files imported in this browser since history was added.')}</p>
+  {historyStorageError&&<p role="alert">{t('เบราว์เซอร์บันทึกการเปลี่ยนแปลงประวัติไฟล์ไม่ได้','The browser could not save changes to import history.')}</p>}
+  {!history.length?<p>{t('ยังไม่มีประวัติไฟล์','No import history yet.')}</p>:<ul className="import-history-list">
+   {history.map((entry,i)=><li key={`${entry.uploadedAt}:${i}`}>
+    <strong>{entry.name}</strong><time dateTime={new Date(entry.uploadedAt).toISOString()}>{new Date(entry.uploadedAt).toLocaleString(lang==='th'?'th-TH-u-ca-gregory':'en-GB')}</time>
+    <div className="import-history-stakes">{entry.stakes.length?entry.stakes.map((found:ImportStake)=><span key={JSON.stringify([found.site,found.sb,found.bb])}>{found.site==='GG'?'Natural8 (GGNetwork)':'ACR (WPN)'} · {stakeLabel(found)} · {blindLabel(found)}</span>):<span>{t('ไม่พบเว็บหรือ Stake','No site or stake detected')}</span>}</div>
+    <div>{t('นำเข้าใหม่','New hands')} {entry.imported.toLocaleString()} · {t('ซ้ำ','Duplicates')} {entry.duplicates.toLocaleString()}</div>
+   </li>)}
+  </ul>}
+ </dialog>
  <dialog className="coffee-dialog" id="support-dialog" ref={supportDialog} aria-labelledby="support-title">
   <header><h2 id="support-title">☕ สนับสนุนค่ากาแฟ</h2><button type="button" autoFocus className="btn" aria-label={t('ปิด','Close')} onClick={()=>supportDialog.current?.close()}><X size={17}/></button></header>
   <p>{t('ขอบคุณที่สนับสนุน HandLedger ครับ','Thanks for supporting HandLedger.')}</p>

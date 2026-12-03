@@ -34,7 +34,7 @@ const strings = {
     openRaw: 'Show original text', hideRaw: 'Hide original text', selection: 'Original text', rake: 'Rake',
     jp: 'Jackpot / JP Fee', cash: 'Cash Drop', totalPot: 'Total pot', openingPot: 'Opening pot',
     allRuns: 'Pot before splitting across runouts', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River',
-    showdown: 'Showdown', summary: 'Summary', noActions: 'No further action', viewer: 'Spot Viewer', tableTitle: 'Poker table', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'Hand Explorer', reset: 'Reset filters',
+    showdown: 'Showdown', noActions: 'No further action', viewer: 'Spot Viewer', tableTitle: 'Poker table', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'Hand Explorer', reset: 'Reset filters',
   },
   th: {
     importTitle: 'นำเข้า Hand History', drop: 'ลากไฟล์ HH ของ GG หรือ ACR มาวางที่นี่', choose: 'เลือกไฟล์ .txt / .zip',
@@ -53,7 +53,7 @@ const strings = {
     openRaw: 'ดูข้อความต้นฉบับ', hideRaw: 'ซ่อนข้อความต้นฉบับ', selection: 'ข้อความต้นฉบับ', rake: 'Rake',
     jp: 'Jackpot / JP Fee', cash: 'Cash Drop', totalPot: 'Total pot', openingPot: 'Opening pot',
     allRuns: 'Pot ก่อนแบ่งแต่ละ runout', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River',
-    showdown: 'Showdown', summary: 'Summary', noActions: 'ไม่มีแอ็กชันเพิ่มเติม', viewer: 'Spot Viewer', tableTitle: 'โต๊ะโป๊กเกอร์', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'ค้นหาแฮนด์', reset: 'ล้างตัวกรอง',
+    showdown: 'Showdown', noActions: 'ไม่มีแอ็กชันเพิ่มเติม', viewer: 'Spot Viewer', tableTitle: 'โต๊ะโป๊กเกอร์', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'ค้นหาแฮนด์', reset: 'ล้างตัวกรอง',
   },
 }
 const quickText: Record<string, [string, string]> = {
@@ -426,8 +426,9 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
             {selected.cashDropAmount>0&&` · ${t.cash} ${amount(selected.cashDropAmount,selected.bb,unit)}`}</div>
           <h2 className="rv-timeline-title">{t.timeline}</h2>
           {selected.streets.map((street,i)=>{
+            if(street.street==='SUMMARY')return null
             const openingPot=displayOpeningPot(street)
-            const streetKey=street.street.toLowerCase() as 'preflop'|'flop'|'turn'|'river'|'showdown'|'summary'
+            const streetKey=street.street.toLowerCase() as 'preflop'|'flop'|'turn'|'river'|'showdown'
             return <section className="rv-street" data-street={streetKey} key={i}>
               <div className="rv-street-head"><div className="rv-row">{t[streetKey]} {street.run>1&&`R${street.run}`}
                 <span className="rv-pot" title={selected.runItTwice?t.allRuns:t.openingPot}>Pot {openingPot!==null?amount(Math.abs(openingPot),selected.bb,unit):'—'}</span></div>

@@ -3,7 +3,7 @@ import { runCloud } from './cloud/operations'
 import { decodeText, parseHand, splitHands } from './parser'
 import { clearSaved, getHand, scanMeta, storeBatch, toMeta } from './db'
 import type { Answer, Order } from './protocol'
-import type { HandMeta, ImportProgress, ParsedHand } from './types'
+import type { HandMeta, ImportProgress, ParsedHand, Site } from './types'
 
 const post=(payload:Answer)=>self.postMessage(payload)
 const LIMIT=256*1024*1024
@@ -17,6 +17,7 @@ async function importAll(files:File[]|undefined,text:string|undefined){
  const p:ImportProgress={busy:true,done:0,total:(files?.length??0)+(text!==undefined?1:0),imported:0,duplicates:0,skipped:0,failures:0}
  let batch:{hand:ParsedHand;meta:HandMeta}[]=[]
  let last=0
+ const fileStakes=new Map<string,{site:Site;sb:number;bb:number}>()
  const progress=(force=false)=>{const now=Date.now();if(force||now-last>=100){last=now;post({type:'progress',progress:{...p}})}}
  async function flush(){
   if(batch.length===0)return
@@ -27,7 +28,7 @@ async function importAll(files:File[]|undefined,text:string|undefined){
   if(accepted.length)post({type:'meta',rows:accepted})
   progress()
  }
- async function one(text:string, start=0, part=1){
+ async function one(text:string, start=0, part=1, trackFile=false){
   let n=0, seen=0
   for(const raw of splitHands(text)){
    n++
@@ -36,6 +37,10 @@ async function importAll(files:File[]|undefined,text:string|undefined){
    let hand:ParsedHand|null
    try{hand=parseHand(raw)}catch{hand=null}
    if(!hand){p.skipped++;continue}
+   if(trackFile){
+    const {site,sb,bb}=hand
+    fileStakes.set(JSON.stringify([site,sb,bb]),{site,sb,bb})
+   }
    batch.push({hand,meta:toMeta(hand)})
    if(batch.length>=BATCH)await flush()
   }
@@ -45,9 +50,12 @@ async function importAll(files:File[]|undefined,text:string|undefined){
   progress(true)
   if(text!==undefined){await one(text);p.done++;p.fraction=0;await flush();progress(true)}
   for(const f of files??[]){
+   const uploadedAt=Date.now()
+   const before={...p}
+   fileStakes.clear()
    p.message=f.name;progress(true)
-   if(f.size>LIMIT||!(/\.(?:zip|txt)$/i.test(f.name))){p.failures!++;p.done++;progress(true);continue}
-   if(/\.zip$/i.test(f.name)){
+   if(f.size>LIMIT||!(/\.(?:zip|txt)$/i.test(f.name)))p.failures!++
+   else if(/\.zip$/i.test(f.name)){
     let zip:JSZip|undefined
     try{zip=await JSZip.loadAsync(await f.arrayBuffer())}catch{p.failures!++}
     if(zip){
@@ -61,16 +69,19 @@ async function importAll(files:File[]|undefined,text:string|undefined){
        try{data=await e.async('uint8array')}catch{p.failures!++;continue}
        bytes+=data.length
        if(bytes>LIMIT){p.failures!++;break}
-       await one(decodeText(data),index/entries.length,1/entries.length)
+       await one(decodeText(data),index/entries.length,1/entries.length,true)
       }
      }
     }
    }else{
     let source:string|undefined
     try{source=decodeText(await f.arrayBuffer())}catch{p.failures!++}
-    if(source!==undefined)await one(source)
+    if(source!==undefined)await one(source,0,1,true)
    }
-   await flush();p.done++;p.fraction=0;progress(true)
+   await flush()
+   post({type:'file-imported',entry:{name:f.name,uploadedAt,stakes:[...fileStakes.values()],
+    imported:p.imported-before.imported,duplicates:p.duplicates-before.duplicates}})
+   p.done++;p.fraction=0;progress(true)
   }
   await flush()
  }catch(err){post({type:'error',message:err instanceof Error?err.message:'Import failed'})}

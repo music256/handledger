@@ -67,3 +67,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .app-footer .hl-cloud-top:hover{background:#243f30;border-color:#507a63}
 .app-footer .hl-cloud-icon{background:#20362a}
 .app-footer .hl-cloud-modal::backdrop{background:#070d0ae6}
+.import-history-dialog{width:min(650px,calc(100vw - 28px))}
+.import-history-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.import-history-list li{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--input);font-size:13px;overflow-wrap:anywhere}
+.import-history-list time{color:var(--muted);font-size:12px}
+.import-history-stakes{display:flex;gap:6px;flex-wrap:wrap}
+.import-history-stakes span{padding:2px 7px;border:1px solid var(--line);border-radius:999px;color:var(--mint);font-size:12px}
