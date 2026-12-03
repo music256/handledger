@@ -7,7 +7,6 @@ const MAX_REQUEST=8192
 const CONSENT_TTL=600
 const CONSENT_COOKIE='__Host-handledger_oauth'
 const B64URL=/^[A-Za-z0-9_-]+$/
-const GOOGLE_CALLBACK_ORIGINS=['https://oauth-redirect.googleusercontent.com','https://oauth-redirect-sandbox.googleusercontent.com','https://oauth-redirect-test.googleusercontent.com'].join(' ')
 const PRIVATE_HEADERS={
   'Cache-Control':'private, no-store, max-age=0',
   'Pragma':'no-cache',
@@ -145,8 +144,6 @@ const esc=(str:string)=>str.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 export function consentPage(pending?:string,{error,invalidOwner=false,cookie,status=200}:{error?:boolean;invalidOwner?:boolean;cookie?:string;status?:number}={}):Response {
  const headers=new Headers(PRIVATE_HEADERS)
  headers.set('Content-Type','text/html; charset=utf-8')
- // Some browsers enforce form-action on the post-response OAuth redirect as well.
- headers.set('Content-Security-Policy',PRIVATE_HEADERS['Content-Security-Policy'].replace("form-action 'self'","form-action 'self' "+GOOGLE_CALLBACK_ORIGINS))
  if(cookie)headers.set('Set-Cookie',cookie)
  const body=`<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandLedger · Owner consent</title>
  <style>html{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#0b111b;color:#edf3fb}body{margin:0;padding:20px}main{box-sizing:border-box;max-width:510px;margin:10vh auto 20px;padding:24px;border:1px solid #34475d;border-radius:14px;background:#151f2e}label{display:block;font-weight:650}input,button{font:inherit;color:inherit}input{box-sizing:border-box;padding:9px;width:100%;border:1px solid #51687e;border-radius:6px;background:#0b111b}button{margin:12px 7px 0 0;padding:8px 11px;border:1px solid #51687e;border-radius:7px;background:#233649;cursor:pointer}.approve{background:#94efd0;color:#102a23;border-color:#94efd0}small{color:#abc0d3}p[role=alert]{color:#ffb7bf}</style>
@@ -159,14 +156,22 @@ export function consentPage(pending?:string,{error,invalidOwner=false,cookie,sta
  :`<p role="alert">${error?shortError:'OAuth ยังไม่พร้อม · OAuth is not available.'}</p><p>กลับไปเริ่มใหม่จาก Gemini · Return to Gemini and start again.</p>`}</main></html>`
  return new Response(body,{status,headers})
 }
-export function consentRedirect(auth:AuthRequest,result:{code:string}|{error:string}):Response{
+export function consentHandoff(auth:AuthRequest,result:{code:string}|{error:string}):Response{
  if(!allowRedirect(auth.grant.redirectUri))return requestError()
  const target=new URL(auth.grant.redirectUri)
  if('code' in result)target.searchParams.set('code',result.code)
  else target.searchParams.set('error',result.error)
  if(auth.state!==undefined)target.searchParams.set('state',auth.state)
  target.searchParams.set('iss',ISSUER)
- return new Response(null,{status:303,headers:{...PRIVATE_HEADERS,Location:target.toString(),'Set-Cookie':consentCookie()}})
+ // Chromium applies form-action to the form's redirect chain, including Google's
+ // next redirect to Gemini. End the POST here; a link starts a separate GET.
+ const heading='code' in result?'อนุญาตแล้ว · Access authorized':'ยกเลิกแล้ว · Access declined'
+ const body=`<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HandLedger · Return to Gemini</title>
+ <style>html{color-scheme:dark;background:#0b111b;color:#edf3fb;font:16px/1.55 system-ui,sans-serif}body{padding:16px}main{max-width:440px;margin:10vh auto 20px;padding:24px;border:1px solid #34475d;border-radius:14px;background:#151f2e}a{display:inline-block;padding:10px 14px;border-radius:8px;color:#102a23;background:#94efd0;font-weight:650}</style>
+ <main><small>HANDLEDGER · OWNER ACCESS</small><h1>${heading}</h1><p>กดปุ่มด้านล่างเพื่อกลับไป Gemini<br><span lang="en">Continue back to Gemini to finish.</span></p>
+ <a rel="noreferrer" href="${esc(target.href)}">กลับไป Gemini / Return to Gemini</a></main></html>`
+ return new Response(body,{headers:{...PRIVATE_HEADERS,'Content-Type':'text/html; charset=utf-8','Set-Cookie':consentCookie(),
+  'Content-Security-Policy':PRIVATE_HEADERS['Content-Security-Policy'].replace("form-action 'self'","form-action 'none'")}})
 }
 function decodeBasic(auth:string):[string,string]{
  const match=/^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(auth)

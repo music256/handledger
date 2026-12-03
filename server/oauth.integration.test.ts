@@ -73,8 +73,9 @@ describe.skipIf(!dbUrl)('Gemini-style OAuth over real PostgreSQL persistence', (
   const approve=await authorize.POST(new Request(base+'/oauth/authorize',{
    method:'POST',headers:{origin:base,referer:address.href,cookie:cookie!, 'sec-fetch-site':'same-origin'},body:fields,
   }))
-  expect([302,303],await approve.clone().text()).toContain(approve.status)
-  const callback=new URL(approve.headers.get('location')!)
+  expect(approve.status,await approve.clone().text()).toBe(200)
+  expect(approve.headers.has('location')).toBe(false)
+  const callback=new URL(htmlDecode(/<a rel="noreferrer" href="([^"]+)"/.exec(await approve.text())![1]))
   expect(callback.origin+callback.pathname).toBe(redir)
   expect(callback.searchParams.get('state')).toBe('integr-test-state')
   const code=callback.searchParams.get('code')!
