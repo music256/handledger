@@ -79,8 +79,9 @@ header ผ่านการตั้งค่าส่วนตัวที่�
 [Gemini CLI: MCP servers](https://geminicli.com/docs/tools/mcp-server/).
 ส่วน [Custom Apps ใน Gemini เว็บ/มือถือ](https://support.google.com/gemini/answer/17209137)
 เป็นคนละฟีเจอร์: Google จำกัดประเทศและบัญชี และขั้นตอนเชื่อมอาจต้องใช้ OAuth.
-เซิร์ฟเวอร์นี้ไม่ได้ให้บริการ OAuth และไม่ได้ยืนยันว่าเชื่อมได้กับ Gemini
-เว็บ/มือถือในไทย. ใช้ CLI หรือ MCP client ที่ส่ง header ได้.
+ตั้งแต่ v2.1 เซิร์ฟเวอร์รองรับ OAuth สำหรับ Gemini Web เมื่อบัญชีของคุณมีเมนู
+Custom MCP. ใช้ [คู่มือต่อ Gemini Web](gemini-oauth.th.md). ถ้าเมนูยังไม่มี ให้ใช้ CLI
+หรือ MCP client ที่ส่ง header ได้.
 
 MCP มี 4 เครื่องมือแบบอ่านอย่างเดียว: `get_overall_stats`,
 `search_hands`, `get_hand_detail`, `get_biggest_leaks`. วันที่แบบ

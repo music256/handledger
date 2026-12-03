@@ -3,7 +3,7 @@
 A TH/EN, installable, local-first poker hand history tracker and reviewer for
 GG / Natural8 and ACR / WPN No-Limit Hold’em cash games. Public use requires
 no login and does not upload hands. v2.0 adds opt-in, single-owner cloud backup
-and read-only Remote MCP. No tracking or All-in EV/equity simulation.
+and read-only Remote MCP. No tracking or All-in EV/equity simulation. v2.1 adds owner-approved OAuth for Remote MCP.
 
 ## Start locally
 
@@ -29,7 +29,8 @@ or using **Clear saved data** removes the stored hands from the current origin
 
 ## Owner Cloud Sync and MCP
 
-See [คู่มือตั้งค่า Owner Cloud (ภาษาไทย)](docs/owner-cloud.th.md).
+See [คู่มือตั้งค่า Owner Cloud (ภาษาไทย)](docs/owner-cloud.th.md) and
+[คู่มือต่อ Gemini Web ด้วย OAuth](docs/gemini-oauth.th.md).
 Use `DATABASE_URL` and `OWNER_SECRET_KEY` as production-only server
 environment variables. Without an owner key the public app makes no cloud
 requests. Never place a real key, connection string or hand export in GitHub.
