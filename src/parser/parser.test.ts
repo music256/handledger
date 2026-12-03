@@ -80,6 +80,22 @@ describe('GG accounting and display data', () => {
     expect(h.seats.find(s=>s.name==='Big Seat')?.cards).toEqual(['Ah'])
     expect(h.seats.find(s=>s.name==='Small Seat')?.cards).toBeUndefined()
   })
+  it('weights fees by the player-funded pot after a Cash Drop', () => {
+    const raw = ggNormal.replace(ggStart, 'Cash Drop to Pot : total $0.20\n' + ggStart)
+      .replace('Total pot $0.13', 'Total pot $0.33').replaceAll('$0.11', '$0.31')
+    const h = parseHand(raw)!
+    expect(h).toMatchObject({grossPot:.33, cashDropAmount:.20, heroContrib:.06})
+    expect(h.heroRakePaid).toBeCloseTo(.01 * 6 / 13, 10)
+    expect(h.heroJackpotPaid).toBeCloseTo(.01 * 6 / 13, 10)
+    expect(h.heroFeePaid).toBeCloseTo(.02 * 6 / 13, 10)
+  })
+  it.each([['0.20', 0], ['0.23', .02]] as const)(
+    'bounds the fee estimate when the reported gross pot is $%s', (pot, expectedFee) => {
+      const raw = ggNormal.replace(ggStart, 'Cash Drop to Pot : total $0.20\n' + ggStart)
+        .replace('Total pot $0.13', 'Total pot $' + pot)
+      expect(parseHand(raw)?.heroFeePaid).toBe(expectedFee)
+    },
+  )
   it('adds all GG fees and preserves a split-run board plus all payouts', () => {
     const raw = gg('RC300',`Cash Drop to Pot : total $0.20
 ${ggStart}
@@ -133,6 +149,12 @@ SECOND Board [8d 9h]`)
   })
 })
 describe('ACR accounting', () => {
+  it('wraps a dead button past the highest occupied seat', () => {
+    const raw = acrNormal.replace('Seat #1 is the button', 'Seat #6 is the button')
+    const h = parseHand(raw)!
+    expect(h.seats.map(s => [s.number, s.position])).toEqual([[1,'BTN'], [2,'SB'], [3,'BB']])
+    expect(h.position).toBe('BB')
+  })
   it('uses longest exact named prefix, ignores intermediate rake and reads after-fee pot', () => {
     const h = parseHand(acrNormal)!
     expect(h).toMatchObject({key:'ACR:200', hero:'Local Hero',heroCards:['Qs','Qh'],position:'BB',

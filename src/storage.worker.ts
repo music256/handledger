@@ -1,7 +1,6 @@
 import JSZip from 'jszip'
 import { decodeText, parseHand, splitHands } from './parser'
-import { analyze } from './stats'
-import { clearSaved, getHand, scanMeta, storeBatch } from './db'
+import { clearSaved, getHand, scanMeta, storeBatch, toMeta } from './db'
 import type { Answer, Order } from './protocol'
 import type { HandMeta, ImportProgress, ParsedHand } from './types'
 
@@ -10,10 +9,6 @@ const LIMIT=256*1024*1024
 const BATCH=300
 const MAX_ARCHIVE_ENTRIES=1000
 let importing=false
-function toMeta(hand:ParsedHand):HandMeta{
- const {raw:_,actions:__,streets:___,seats,...f}=hand
- return {...f,villains:seats.filter(p=>p.name!==hand.hero&&p.cards?.length).map(p=>({name:p.name,position:p.position,cards:p.cards!})),flags:analyze(hand)}
-}
 async function importAll(files:File[]|undefined,text:string|undefined){
  if(importing)return
  importing=true
