@@ -124,6 +124,8 @@ describe('MCP owner security and transport',()=>{
     const bad=await fetch(req('server/discover',{_meta},{...modern,'Mcp-Method':'tools/list'}))
     expect(bad.status).toBe(400)
     expect((await bad.json()).error.code).toBe(-32020)
+    const listed=await fetch(req('tools/list',{_meta},{...modern,'Mcp-Method':'tools/list'}))
+    expect((await listed.json()).result).toMatchObject({resultType:'complete',ttlMs:0,cacheScope:'private'})
     const pick=await fetch(req('tools/call',{_meta,name:'search_hands',arguments:{}},{...modern,'Mcp-Method':'tools/call','Mcp-Name':'search_hands'}))
     expect((await pick.json()).result.resultType).toBe('complete')
     const wrong=await fetch(req('tools/call',{_meta,name:'search_hands',arguments:{}},{...modern,'Mcp-Method':'tools/call','Mcp-Name':'get_hand_detail'}))
