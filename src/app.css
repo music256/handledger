@@ -1,0 +1,51 @@
+@import "tailwindcss";
+:root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;--surface:#0c1018;--panel:#151d2a;--line:#2a384c;--text:#f0f4fa;--muted:#a8b8cc;--accent:#73ebbb;--green:#61e5af;--red:#ff8195;background:var(--surface);color:var(--text)}
+body{margin:0;min-width:320px}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.46}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #91efc8;outline-offset:3px}
+.app-top{background:#101724;border-bottom:1px solid var(--line)}
+.top-inner{max-width:1440px;margin:auto;padding:13px 26px;min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none}
+.brand-ico{width:43px;height:43px;border-radius:13px;display:grid;place-items:center;color:var(--accent);border:1px solid #3e695d;background:#1a3030}
+.brand-title{font-size:22px;line-height:1.08;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.brand-title span{font-size:10px;color:var(--accent);margin-left:3px;border:1px solid #385e55;border-radius:5px;padding:2px 4px;vertical-align:middle}
+.brand-title small{display:block;margin-top:5px;font-size:9px;font-weight:700;letter-spacing:1.4px;color:var(--muted)}
+.top-side,.management{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.privacy{display:flex;align-items:center;gap:6px;font-size:12px;color:#b4d9ca}
+.app-shell{width:min(1440px,100%);margin:auto;padding:29px 26px 20px}
+.workspace-head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:19px}
+.eyebrow{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:11px;font-weight:750;letter-spacing:.6px}
+.workspace-head h1{font-size:clamp(26px,4vw,42px);font-weight:775;line-height:1.18;margin:5px 0}
+.workspace-head p{color:var(--muted);margin:8px 0 0;font-size:14px}
+.stored{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.card{border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.btn,.field{border:1px solid var(--line);border-radius:8px;background:#1a2536;color:var(--text);padding:7px 10px;min-height:35px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:670;font-size:12px}
+.btn:hover:not(:disabled){border-color:#6a8ca2;background:#253449}
+.btn.primary{background:#8bf1c4;color:#0d2a20;border-color:#8bf1c4}
+.btn.primary:hover:not(:disabled){background:#b5ffdd}
+.btn.danger{color:#ffb3bd}
+.scope-bar{padding:11px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.scope-bar label{display:grid;gap:4px;font-size:11px;color:var(--muted);font-weight:650}
+.scope-bar .field{font-size:13px;min-width:110px}
+.grow{flex:1}
+.seg{display:flex;align-items:center;gap:2px;border:1px solid var(--line);background:#0c1421;border-radius:8px;padding:3px}
+.seg button{min-width:34px;padding:4px 7px;border:0;border-radius:5px;background:none;color:var(--muted);font-weight:700;font-size:12px}
+.seg button[aria-pressed=true]{background:#2d4e49;color:#c1ffe6}
+.app-tabs{display:flex;gap:6px;margin:17px 0 16px;border-bottom:1px solid var(--line)}
+.app-tabs button{display:flex;align-items:center;gap:7px;background:none;padding:10px 11px;border:0;border-bottom:2px solid transparent;color:var(--muted);font-weight:700;font-size:14px;text-align:left}
+.app-tabs button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+.import-result,.system-error{margin:10px 0;font-size:13px;padding:6px 10px;border-left:2px solid #4a927a;color:#c4e4d8}
+.system-error{border-color:var(--red);color:#ffc0c9}
+.foot{display:flex;gap:6px;color:var(--muted);align-items:center;font-size:11px;margin-top:22px}
+@media(max-width:650px){
+ .top-inner,.app-shell{padding-left:12px;padding-right:12px}
+ .privacy{display:none}
+ .workspace-head{align-items:start}
+ .management{gap:7px}
+ .scope-bar{gap:7px}
+ .scope-bar .field{min-width:90px;max-width:139px}
+ .app-tabs button{font-size:12px;padding:7px 4px}
+}
