@@ -136,7 +136,7 @@ export function analyze(hand: ParsedHand): HandFlags {
           stealResponders.add(action.player)
           addPool('stealFold', action)
         }
-        if (raises === 2 && heroThreeBet && !threeBetResponders.has(action.player)) {
+        if (raises === 2 && heroThreeBet && went.has(action.player) && !threeBetResponders.has(action.player)) {
           threeBetResponders.add(action.player)
           addPool('foldToHero3Bet', action)
         }
@@ -155,7 +155,7 @@ export function analyze(hand: ParsedHand): HandFlags {
           flags.threeBet = isRaise(action)
           heroThreeBet = !!flags.threeBet
         }
-        if (raises === 2) {
+        if (raises === 2 && went.has(hero)) {
           flags.faced3Bet = true
           if (firstAggressor === hero && !flags.foldTo3BetOpp) {
             flags.foldTo3BetOpp = true
@@ -388,13 +388,15 @@ function buildLeaks(hands: readonly HandMeta[]): LeakRow[] {
     const tolerance = metric === 'bbWinrate' ? 20 : metric === 'cBetFlop' || metric === 'foldTo3Bet' ? 10 : 5
     let status: LeakStatus = 'watch'
     const steal = position ? stealByPos.get(position) : undefined
-    if (enough && delta !== null) {
+    if (metric === 'bbWinrate' && delta !== null && delta >= -tolerance) {
+      status = 'ok'
+    } else if (enough && delta !== null) {
       if (Math.abs(delta) <= tolerance) status = 'ok'
       // A high fold rate plus realized profits in those exact pots justifies a
       // review flag, not a claim that the wider strategy causally increased EV.
       else if (metric === 'rfi' && position && stealPositions.includes(position) && delta > tolerance &&
         steal && steal.n >= 100 && steal.hits / steal.n >= .65 && steal.netBB > 0) status = 'profitableExploit'
-      else if (source && Math.abs(delta) > 2 * tolerance && data.n >= 200) status = 'leak'
+      else if (Math.abs(delta) > 2 * tolerance && data.n >= (metric === 'bbWinrate' ? 1000 : 200)) status = 'leak'
     }
     const interpretation = insight(metric, status, data.n, enough, delta, !!source)
     out.push({ id: position && metric === 'rfi' ? metric + ':' + position : metric, metric, position,
@@ -408,7 +410,8 @@ function buildLeaks(hands: readonly HandMeta[]): LeakRow[] {
   row('foldTo3Bet', undefined, heuristic.foldTo3Bet, undefined, counts.foldTo3Bet, 'foldTo3BetOpp')
   row('coldCall', undefined, heuristic.coldCall, undefined, counts.coldCall, 'coldCallOpp')
   row('cBetFlop', undefined, heuristic.cBetFlop, undefined, counts.cBetFlop, 'cBetFlopOpp')
-  row('bbWinrate', 'BB', heuristic.bbWinrate, undefined, { pct: rateBB100(bbWinrate, bbHands), n:bbHands, hits:0 }, 'all')
+  const bbRate = rateBB100(bbWinrate, bbHands)
+  row('bbWinrate', 'BB', heuristic.bbWinrate, undefined, { pct: bbRate === null ? null : roundMoney(bbRate), n:bbHands, hits:0 }, 'all')
   return out
 }
 
@@ -416,6 +419,7 @@ function insight(metric: LeakMetric, status: LeakStatus, n: number, enough: bool
   if (!n) return { th:'ยังไม่มีจังหวะชนิดนี้จากโต๊ะที่เล่นครบ 6 คน', en:'No matching opportunities from six-handed hands yet.' }
   if (!enough) return { th:'ตัวอย่างยังน้อย ใช้เลือกแฮนมาทบทวนก่อนปรับกลยุทธ์', en:'Small sample. Review hands before changing strategy.' }
   if (status === 'profitableExploit') return { th:'พอตที่เปิดทำกำไรในตัวอย่างนี้และคู่แข่งหมอบบ่อย ยังไม่พิสูจน์ว่าเปิดกว้างขึ้นคุ้มกว่า', en:'Opens made money in this sample and opponents folded often. That does not prove opening wider improved EV.' }
+  if (status === 'ok' && metric === 'bbWinrate') return { th:'วินเรต BB อยู่ที่หรือสูงกว่าเกณฑ์ทบทวน', en:'BB winrate is at or above the review threshold.' }
   if (status === 'ok') return { th:'ใกล้ค่าอ้างอิง แต่ยังควรเทียบตำแหน่ง สแต็ก และไซซ์ที่เล่นจริง', en:'Near the reference. Position, stacks and sizes still matter.' }
   if (metric === 'bbWinrate') return { th:'ตรวจพอตป้องกัน BB แยกตามตำแหน่งคู่แข่ง ค่าติดลบใน BB ไม่ใช่ความผิดพลาดเสมอไป', en:'Review BB defense by opener position. A negative BB winrate is not necessarily a leak.' }
   if (!published) {

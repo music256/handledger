@@ -49,8 +49,9 @@ not permanent storage; copy it before leaving.
   does not compute All-in EV or equity. Fees in payouts are already accounted
   for and are not subtracted twice.
 - **Hero fees:** gross pot is GG's reported total or ACR's reported net pot
-  plus its fees. Hero’s weighted estimate is Hero contribution / gross pot
-  multiplied by those fees. Rake and jackpot/other mandatory fees are separate.
+  plus its fees. Hero’s estimated fee share uses Hero’s contribution divided
+  by the player-funded pot (gross pot minus Cash Drop), capped at 100%.
+  Rake and jackpot/other mandatory fees are separate.
 - **Cash Drop:** if the data establishes a sole recipient the bonus can be
   attributed; a split is estimated proportionally to collectible payouts.
   The dashboard flags estimated or unattributable cases rather than implying

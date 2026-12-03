@@ -1,12 +1,41 @@
 import type { HandMeta, ParsedHand } from './types'
+import { parseHand } from './parser'
+import { analyze } from './stats'
 const PREFIX='handledger-v1'
-const VERSION=1
+const VERSION=2
 let connection:Promise<IDBDatabase>|undefined
+
+export function toMeta(hand:ParsedHand):HandMeta{
+ const {raw:_,actions:__,streets:___,seats,...f}=hand
+ return {...f,villains:seats.filter(p=>p.name!==hand.hero&&p.cards?.length).map(p=>({name:p.name,position:p.position,cards:p.cards!})),flags:analyze(hand)}
+}
+
+function refreshStoredHands(tx: IDBTransaction) {
+  const metas = tx.objectStore('meta')
+  const request = tx.objectStore('hands').openCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) return
+    let hand = cursor.value as ParsedHand
+    if (hand.cashDropAmount > 0 || hand.position === '-' || hand.heroContrib > hand.grossPot) {
+      const parsed = parseHand(hand.raw)
+      if (parsed && parsed.key === hand.key) {
+        // Preserve the original import time zone for histories without an explicit offset.
+        hand = {...parsed, timestamp:hand.timestamp}
+        cursor.update(hand)
+      }
+    }
+    metas.put(toMeta(hand))
+    cursor.continue()
+  }
+}
+
 export function db(){
   if (!connection) connection=new Promise<IDBDatabase>((resolve,reject)=>{
     const q=indexedDB.open(PREFIX,VERSION)
-    q.onupgradeneeded=()=>{
+    q.onupgradeneeded=event=>{
       for(const store of ['hands','meta']) if(!q.result.objectStoreNames.contains(store))q.result.createObjectStore(store,{keyPath:'key'})
+      if(event.oldVersion === 1) refreshStoredHands(q.transaction!)
     }
     q.onerror=()=>reject(q.error)
     q.onblocked=()=>reject(new Error('Storage blocked by another tab'))

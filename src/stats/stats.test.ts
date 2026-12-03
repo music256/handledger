@@ -36,12 +36,27 @@ describe('opportunity counters', () => {
       threeBetOpp:true,threeBet:true,threeBetPot:true,foldToHero3BetHits:1,foldToHero3BetN:2,coldCallOpp:true,coldCall:false,
     })
   })
+  it('counts only the opener and prior caller responding to a squeeze', () => {
+    const hand = make([
+      a('V','post'), a('W','raise'), a('Y','call'), a('Hero','raise'),
+      a('Z','fold'), a('V','fold'), a('W','call'), a('Y','fold'),
+    ])
+    expect(summarize([meta(hand)]).pool.foldToHero3Bet).toEqual({hits:1, n:2, pct:50})
+  })
   it('excludes BB defense from Cold Call, but tracks later cold calls versus an existing 3-bet', () => {
     expect(analyze(make([a('Hero','post'),a('V','raise'),a('Hero','call')],{position:'BB'}))).toMatchObject({
       vpip:true,coldCallOpp:false,threeBetOpp:true,threeBet:false,
     })
     expect(analyze(make([a('V','raise'),a('W','raise'),a('Hero','call')]))).toMatchObject({
-      faced3Bet:true,threeBetOpp:false,foldTo3BetOpp:false,coldCallOpp:true,coldCall:true,
+      faced3Bet:false,threeBetOpp:false,foldTo3BetOpp:false,coldCallOpp:true,coldCall:true,
+    })
+  })
+  it('sets faced3Bet for a squeezed caller and excludes a blind folding cold', () => {
+    expect(analyze(make([a('V','raise'), a('Hero','call'), a('W','raise'), a('Hero','fold')]))).toMatchObject({
+      faced3Bet:true, foldTo3BetOpp:false,
+    })
+    expect(analyze(make([a('Hero','post'), a('V','raise'), a('W','raise'), a('Hero','fold')], {position:'BB'}))).toMatchObject({
+      faced3Bet:false, threeBetPot:true,
     })
   })
   it('only counts folds to an actual direct 3-bet response as opener', () => {
@@ -72,6 +87,31 @@ describe('opportunity counters', () => {
     const h = make([a('Hero','fold'),a('V','check','FLOP'),a('W','bet','FLOP')])
     expect(analyze(h)).toMatchObject({sawFlop:false,wwsf:false,wtsd:false})
     expect(summarize([meta(h)]).stats.wwsf).toEqual({n:0,hits:0,pct:null})
+  })
+})
+
+describe('Leak Finder thresholds', () => {
+  it.each([
+    ['threeBet', [a('V','raise'), a('Hero','raise')]],
+    ['foldTo3Bet', [a('Hero','raise'), a('V','raise'), a('Hero','fold')]],
+    ['coldCall', [a('V','raise'), a('Hero','call')]],
+    ['cBetFlop', [a('Hero','raise'), a('V','call'), a('V','check','FLOP'), a('Hero','check','FLOP')]],
+  ] as const)('flags an illustrative %s leak at 200 opportunities', (metric, actions) => {
+    const hand = meta(make([...actions]))
+    for (const [n, status] of [[199, 'watch'], [200, 'leak']] as const) {
+      const row = summarize(Array(n).fill(hand)).leaks.find(row => row.metric === metric)
+      expect(row).toMatchObject({n, status, benchmark:'illustrative'})
+    }
+  })
+
+  it.each([
+    [1, 10, 'ok'], [1000, 10, 'ok'], [1000, -55, 'ok'], [1000, -56, 'watch'],
+    [1000, -75, 'watch'], [999, -76, 'watch'], [1000, -76, 'leak'],
+  ] as const)('classifies %i BB hands at %i bb/100 as %s', (n, rate, status) => {
+    const hand = meta(make([], {position:'BB', bb:1, heroNet:rate / 100}))
+    const row = summarize(Array(n).fill(hand)).leaks.find(row => row.metric === 'bbWinrate')
+    expect(row?.actual).toBeCloseTo(rate, 8)
+    expect(row).toMatchObject({n, status, benchmark:'illustrative'})
   })
 })
 

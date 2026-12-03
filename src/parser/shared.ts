@@ -60,10 +60,9 @@ function applyPositions(seats: Seat[], buttonSeat: number, inactive: Set<string>
   const byDealt = site === 'GG' && dealt.size >= 2
   const active = seats.filter(s => !inactive.has(s.name) && (!byDealt || dealt.has(s.name)))
     .sort((a,b) => a.number - b.number)
-  const start = active.findIndex(s => s.number >= buttonSeat)
-  if (start < 0) return
   const label = positionLabels[active.length]
   if (!label) return
+  const start = Math.max(0, active.findIndex(s => s.number >= buttonSeat))
   active.forEach((_, i) => { active[(i + start) % active.length].position = label[i] })
 }
 function mergeBoard(main: string[], second: string[], summary: string[], shared: string[]) {
@@ -319,7 +318,8 @@ export function parseCashHand(raw: string, site: Site, handId: string): ParsedHa
   const heroCollected = payouts.get(hero) ?? 0
   const heroContrib = total.get(hero) ?? 0
   const grossPot = site === 'ACR' ? reportedPot + fees : reportedPot
-  const contributionWeight = grossPot > 0 ? heroContrib / grossPot : 0
+  const playerPot = Math.max(0, grossPot - drop)
+  const contributionWeight = playerPot > 0 ? Math.min(1, heroContrib / playerPot) : 0
 
   const occupied = seats.filter(s => s.position !== '-' || s.name === hero || total.has(s.name))
   const stillIn = occupied.filter(s => !folded.has(s.name))
