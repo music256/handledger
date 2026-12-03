@@ -1,6 +1,6 @@
 import pg, { type Pool, type PoolClient } from 'pg'
-import { type HandMeta, type ParsedHand, type Position, type Site } from '../src/types'
-import { HttpError } from './http'
+import { type HandMeta, type ParsedHand, type Position, type Site } from '../src/types.js'
+import { HttpError } from './http.js'
 
 export type HandWire={hand_id:string;raw_text:string;played_at:number}
 export type StoredHand={hand:ParsedHand;meta:HandMeta}

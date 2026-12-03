@@ -1,4 +1,4 @@
-import type { Action, ParsedHand, Position, Seat, Site, Street, StreetBlock } from '../types'
+import type { Action, ParsedHand, Position, Seat, Site, Street, StreetBlock } from '../types.js'
 
 const AMOUNT = '\\$?([0-9][0-9,]*(?:\\.[0-9]+)?)'
 const seatsRe = /^Seat\s+(\d+):\s+(.+?)\s+\(\$?([\d,.]+)(?: in chips)?\)(.*)$/i

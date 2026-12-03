@@ -1,4 +1,4 @@
-import { parseCashHand } from './shared'
+import { parseCashHand } from './shared.js'
 
 export function parseACR(raw: string) {
   const match = /^\uFEFF?Hand #([^\s]+)\s+-\s+Hold['’]?em \(No Limit\)\s+-\s+\$/i.exec(raw)

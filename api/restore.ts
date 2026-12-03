@@ -1,5 +1,5 @@
-import { authorizeOwner, HAND_KEY, HttpError, json, respondError } from '../server/http'
-import { getStore, type HandWire } from '../server/store'
+import { authorizeOwner, HAND_KEY, HttpError, json, respondError } from '../server/http.js'
+import { getStore, type HandWire } from '../server/store.js'
 
 const PAGE_SIZE=250
 // Keeps room for both JSON framing and platform response body limits.

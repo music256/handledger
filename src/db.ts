@@ -1,6 +1,6 @@
-import type { HandMeta, ParsedHand } from './types'
-import { parseHand } from './parser'
-import { analyze, updateWinFlags } from './stats'
+import type { HandMeta, ParsedHand } from './types.js'
+import { parseHand } from './parser/index.js'
+import { analyze, updateWinFlags } from './stats/index.js'
 const PREFIX='handledger-v1'
 const VERSION=2
 let connection:Promise<IDBDatabase>|undefined
@@ -97,7 +97,7 @@ export async function clearSaved(){
 }
 
 /** Local owner export: bounded reads preserve the original raw string and import timestamp. */
-export async function* readCloudHands():AsyncGenerator<import('./cloud/transfer').CloudHand> {
+export async function* readCloudHands():AsyncGenerator<import('./cloud/transfer.js').CloudHand> {
  const d=await db()
  let after:string|undefined
  const limit=96

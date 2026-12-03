@@ -1,4 +1,4 @@
-import type { Action, HandFlags, HandMeta, ParsedHand, Position, ReviewFilter } from '../types'
+import type { Action, HandFlags, HandMeta, ParsedHand, Position, ReviewFilter } from '../types.js'
 
 export const statKeys = [
   'vpip', 'pfr', 'threeBet', 'foldTo3Bet', 'coldCall', 'rfi', 'cBetFlop',

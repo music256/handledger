@@ -1,11 +1,11 @@
-import { parseHand, splitHands } from '../src/parser'
-import { toMeta } from '../src/db'
-import { makeSnapshot } from '../server/cloud-stats'
+import { parseHand, splitHands } from '../src/parser/index.js'
+import { toMeta } from '../src/db.js'
+import { makeSnapshot } from '../server/cloud-stats.js'
 import {
   authorizeOwner, HAND_KEY, HttpError, isRecord, json, readJson, respondError,
   SYNC_MAX_HANDS, SYNC_MAX_RAW_BYTES,
-} from '../server/http'
-import { getStore, type StoredHand } from '../server/store'
+} from '../server/http.js'
+import { getStore, type StoredHand } from '../server/store.js'
 
 const HOUR=3_600_000
 const MAX_JS_DATE=8.64e15

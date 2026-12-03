@@ -8,7 +8,7 @@
  },
  "scripts": {
   "dev": "vite",
-  "build": "tsc --noEmit && vite build && node scripts/precache.mjs",
+  "build": "tsc --noEmit && tsc -p tsconfig.server.json && vite build && node scripts/precache.mjs",
   "preview": "vite preview",
   "test": "vitest run"
  },

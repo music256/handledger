@@ -1,6 +1,6 @@
-import { createCloudTools, normalizeTag, positions, type StatsFilter } from '../server/cloud-stats'
-import { authorizeOwner, HttpError, readJson } from '../server/http'
-import type { Position } from '../src/types'
+import { createCloudTools, normalizeTag, positions, type StatsFilter } from '../server/cloud-stats.js'
+import { authorizeOwner, HttpError, readJson } from '../server/http.js'
+import type { Position } from '../src/types.js'
 
 type RpcId = string | number | null
 type JsonObject = Record<string, unknown>

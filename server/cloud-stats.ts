@@ -1,6 +1,6 @@
-import type { Action, HandMeta, ParsedHand, Position } from '../src/types'
-import { summarize, statKeys, type RateGrid } from '../src/stats'
-import { getStore, type CloudStore, type MetaFilter } from './store'
+import type { Action, HandMeta, ParsedHand, Position } from '../src/types.js'
+import { summarize, statKeys, type RateGrid } from '../src/stats/index.js'
+import { getStore, type CloudStore, type MetaFilter } from './store.js'
 
 export const EV_UNAVAILABLE = 'All-in EV is unavailable. HandLedger tracks actual net profit only; site EV Cashout is not solver or all-in EV.'
 export const positions = ['UTG', 'UTG+1', 'UTG+2', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', '-'] as const
