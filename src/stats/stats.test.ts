@@ -83,6 +83,17 @@ describe('opportunity counters', () => {
     })
     expect(analyze(make([...pre,a('V','bet','FLOP'),a('W','raise','FLOP'),a('Hero','fold','FLOP')]))).toMatchObject({foldToCBetFlopOpp:false})
   })
+  it.each([[-.01, false], [0, false], [.01, true]] as const)(
+    'counts a split pot with net %s as a win only when profitable', (heroNet, won) => {
+      const hand = make([a('Hero','check','FLOP')], {
+        reachedShowdown:true, heroContrib:1, heroCollected:1 + heroNet, heroNet,
+      })
+      const {stats} = summarize([meta(hand)])
+      for (const rate of [stats.wwsf, stats.wsd]) {
+        expect(rate).toMatchObject({n:1, hits:Number(won)})
+      }
+    },
+  )
   it('a board running after Hero folds does not count for WWSF or WTSD', () => {
     const h = make([a('Hero','fold'),a('V','check','FLOP'),a('W','bet','FLOP')])
     expect(analyze(h)).toMatchObject({sawFlop:false,wwsf:false,wtsd:false})
@@ -98,14 +109,14 @@ describe('Leak Finder thresholds', () => {
     ['cBetFlop', [a('Hero','raise'), a('V','call'), a('V','check','FLOP'), a('Hero','check','FLOP')]],
   ] as const)('flags an illustrative %s leak at 200 opportunities', (metric, actions) => {
     const hand = meta(make([...actions]))
-    for (const [n, status] of [[199, 'watch'], [200, 'leak']] as const) {
+    for (const [n, status] of [[99, 'lowSample'], [100, 'watch'], [199, 'watch'], [200, 'leak']] as const) {
       const row = summarize(Array(n).fill(hand)).leaks.find(row => row.metric === metric)
       expect(row).toMatchObject({n, status, benchmark:'illustrative'})
     }
   })
 
   it.each([
-    [1, 10, 'ok'], [1000, 10, 'ok'], [1000, -55, 'ok'], [1000, -56, 'watch'],
+    [1, 10, 'lowSample'], [499, -76, 'lowSample'], [500, 10, 'ok'], [500, -76, 'watch'], [1000, 10, 'ok'], [1000, -55, 'ok'], [1000, -56, 'watch'],
     [1000, -75, 'watch'], [999, -76, 'watch'], [1000, -76, 'leak'],
   ] as const)('classifies %i BB hands at %i bb/100 as %s', (n, rate, status) => {
     const hand = meta(make([], {position:'BB', bb:1, heroNet:rate / 100}))
@@ -129,7 +140,7 @@ describe('dashboard totals', () => {
     const h = meta(make([a('Hero','raise'),a('V','raise'),a('Hero','fold')]))
     const short = meta(make([a('Hero','raise'),a('V','raise'),a('Hero','fold')],{seats:seats.slice(0,4)}))
     const opportunity = summarize([h,short]).leaks.find(l=>l.id==='foldTo3Bet')!
-    expect(opportunity).toMatchObject({n:1,actual:100,status:'watch'})
+    expect(opportunity).toMatchObject({n:1,actual:100,status:'lowSample'})
     expect([h,short].filter(x=>matchesLeak(x,opportunity.filter))).toEqual([h])
   })
   it('detects the last session using a strictly larger than 30 min gap',()=>{

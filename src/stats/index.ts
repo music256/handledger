@@ -10,7 +10,7 @@ export type PoolKey = typeof poolKeys[number]
 export interface Rate { hits: number; n: number; pct: number | null }
 export type RateGrid = Record<StatKey, Rate>
 export type PoolGrid = Record<PoolKey, Rate>
-export type LeakStatus = 'ok' | 'watch' | 'leak' | 'profitableExploit'
+export type LeakStatus = 'lowSample' | 'ok' | 'watch' | 'leak' | 'profitableExploit'
 export type LeakMetric = 'rfi' | 'threeBet' | 'foldTo3Bet' | 'coldCall' | 'cBetFlop' | 'bbWinrate'
 export interface LeakRow {
   id: string
@@ -80,6 +80,11 @@ const isDecision = (action: Action) => isRaise(action) || ['fold', 'check', 'cal
 const isVoluntary = (action: Action) => isRaise(action) || action.kind === 'call'
 const isPostflop = (action: Action) => action.street === 'FLOP' || action.street === 'TURN' || action.street === 'RIVER'
 const stealPositions: readonly Position[] = ['CO', 'BTN', 'SB']
+
+export function updateWinFlags(flags: HandFlags, heroNet: number) {
+  flags.wwsf = flags.sawFlop && heroNet > 0
+  flags.wsd = flags.reachedShowdown && heroNet > 0
+}
 
 export function analyze(hand: ParsedHand): HandFlags {
   const { hero, actions } = hand
@@ -230,9 +235,8 @@ export function analyze(hand: ParsedHand): HandFlags {
     flags.sawFlop = !heroOutBeforeFlop && (hand.board.length >= 3 || hand.streets.some(phase => phase.street === 'FLOP'))
   }
   flags.threeBetPot = raises >= 2
-  flags.wwsf = flags.sawFlop && hand.heroCollected > 0
+  updateWinFlags(flags, hand.heroNet)
   flags.wtsd = flags.sawFlop && hand.reachedShowdown
-  flags.wsd = hand.reachedShowdown && hand.heroCollected > 0
   flags.aggressionHits = aggressionHits
   flags.aggressionN = aggressionN
   return flags
@@ -386,19 +390,18 @@ function buildLeaks(hands: readonly HandMeta[]): LeakRow[] {
     const delta = data.pct === null ? null : data.pct - ref
     const enough = data.n >= (metric === 'bbWinrate' ? 500 : 100)
     const tolerance = metric === 'bbWinrate' ? 20 : metric === 'cBetFlop' || metric === 'foldTo3Bet' ? 10 : 5
-    let status: LeakStatus = 'watch'
+    let status: LeakStatus = 'lowSample'
     const steal = position ? stealByPos.get(position) : undefined
-    if (metric === 'bbWinrate' && delta !== null && delta >= -tolerance) {
-      status = 'ok'
-    } else if (enough && delta !== null) {
-      if (Math.abs(delta) <= tolerance) status = 'ok'
+    if (enough && delta !== null) {
+      if (metric === 'bbWinrate' ? delta >= -tolerance : Math.abs(delta) <= tolerance) status = 'ok'
       // A high fold rate plus realized profits in those exact pots justifies a
       // review flag, not a claim that the wider strategy causally increased EV.
       else if (metric === 'rfi' && position && stealPositions.includes(position) && delta > tolerance &&
         steal && steal.n >= 100 && steal.hits / steal.n >= .65 && steal.netBB > 0) status = 'profitableExploit'
       else if (Math.abs(delta) > 2 * tolerance && data.n >= (metric === 'bbWinrate' ? 1000 : 200)) status = 'leak'
+      else status = 'watch'
     }
-    const interpretation = insight(metric, status, data.n, enough, delta, !!source)
+    const interpretation = insight(metric, status, data.n, delta, !!source)
     out.push({ id: position && metric === 'rfi' ? metric + ':' + position : metric, metric, position,
       filter: { key, position }, actual: data.pct, reference: ref, delta, n: data.n, status, interpretation,
       benchmark: source ? 'published' : 'illustrative', source })
@@ -415,9 +418,9 @@ function buildLeaks(hands: readonly HandMeta[]): LeakRow[] {
   return out
 }
 
-function insight(metric: LeakMetric, status: LeakStatus, n: number, enough: boolean, delta: number | null, published: boolean) {
+function insight(metric: LeakMetric, status: LeakStatus, n: number, delta: number | null, published: boolean) {
   if (!n) return { th:'ยังไม่มีจังหวะชนิดนี้จากโต๊ะที่เล่นครบ 6 คน', en:'No matching opportunities from six-handed hands yet.' }
-  if (!enough) return { th:'ตัวอย่างยังน้อย ใช้เลือกแฮนมาทบทวนก่อนปรับกลยุทธ์', en:'Small sample. Review hands before changing strategy.' }
+  if (status === 'lowSample') return { th:'ตัวอย่างยังน้อย ใช้เลือกแฮนมาทบทวนก่อนปรับกลยุทธ์', en:'Small sample. Review hands before changing strategy.' }
   if (status === 'profitableExploit') return { th:'พอตที่เปิดทำกำไรในตัวอย่างนี้และคู่แข่งหมอบบ่อย ยังไม่พิสูจน์ว่าเปิดกว้างขึ้นคุ้มกว่า', en:'Opens made money in this sample and opponents folded often. That does not prove opening wider improved EV.' }
   if (status === 'ok' && metric === 'bbWinrate') return { th:'วินเรต BB อยู่ที่หรือสูงกว่าเกณฑ์ทบทวน', en:'BB winrate is at or above the review threshold.' }
   if (status === 'ok') return { th:'ใกล้ค่าอ้างอิง แต่ยังควรเทียบตำแหน่ง สแต็ก และไซซ์ที่เล่นจริง', en:'Near the reference. Position, stacks and sizes still matter.' }

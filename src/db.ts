@@ -1,6 +1,6 @@
 import type { HandMeta, ParsedHand } from './types'
 import { parseHand } from './parser'
-import { analyze } from './stats'
+import { analyze, updateWinFlags } from './stats'
 const PREFIX='handledger-v1'
 const VERSION=2
 let connection:Promise<IDBDatabase>|undefined
@@ -78,6 +78,8 @@ export async function scanMeta(consume:(chunk:HandMeta[])=>void){
   const q=d.transaction('meta').objectStore('meta').getAll(lower===undefined?undefined:IDBKeyRange.lowerBound(lower,true),512)
   const rows=(await wait(q)) as HandMeta[]
   if(!rows.length) return
+  // Older imports counted split-pot payouts as wins. Normalize their flags on read.
+  for (const row of rows) updateWinFlags(row.flags, row.heroNet)
   consume(rows)
   lower=rows[rows.length-1].key
   if(rows.length<512)return

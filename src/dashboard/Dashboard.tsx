@@ -11,11 +11,10 @@ interface DashboardProps {
   unit: Unit
   onReview: (filter: ReviewFilter) => void
 }
-const num = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 })
-const number = (n: number) => num.format(n)
+const decimal = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const sign = (n: number) => n > 0 ? '+' : n < 0 ? '−' : ''
-const deltaText = (n: number, suffix: string) => sign(n) + number(Math.abs(n)) + suffix
-const pct = (n: number | null) => n === null ? '—' : number(n) + '%'
+const deltaText = (n: number, suffix: string) => sign(n) + decimal.format(Math.abs(n)) + suffix
+const pct = (n: number | null) => n === null ? '—' : decimal.format(n) + '%'
 const tone = (n: number | null) => n === null || Math.abs(n) < .00001 ? '' : n > 0 ? 'pt-good' : 'pt-bad'
 
 const STAT = [
@@ -27,9 +26,9 @@ const STAT = [
   ['rfi', 'RFI', 'เปิดเรสคนแรกเมื่อทุกคนก่อนหน้าหมอบ ไม่นับ BB', 'Raised first-in after everyone before Hero folded; excludes BB'],
   ['cBetFlop', 'C-Bet Flop', 'ผู้เรสคนสุดท้ายก่อนฟลอปเป็นฝ่ายเบ็ตฟลอปเมื่อมีโอกาส', 'Last preflop aggressor bet the flop when given the opportunity'],
   ['foldToCBetFlop', 'Fold to C-Bet Flop', 'หมอบเมื่อเจอ C-Bet บนฟลอป', 'Folded when facing a flop continuation bet'],
-  ['wwsf', 'WWSF', 'ได้ส่วนแบ่งพอตในแฮนด์ที่เห็นฟลอป', 'Won a share of the pot after seeing the flop'],
+  ['wwsf', 'WWSF', 'มีกำไรสุทธิในแฮนด์ที่เห็นฟลอป', 'Finished with a net profit after seeing the flop'],
   ['wtsd', 'WTSD', 'ไปถึง Showdown หลังเห็นฟลอป', 'Reached showdown after seeing the flop'],
-  ['wsd', 'W$SD', 'ได้ส่วนแบ่งพอตเมื่อไปถึง Showdown', 'Won a share of the pot at showdown'],
+  ['wsd', 'W$SD', 'มีกำไรสุทธิเมื่อไปถึง Showdown', 'Finished with a net profit at showdown'],
   ['aggression', 'Aggression %', 'เบ็ตหรือเรสต่อแอ็กชัน postflop ที่นับได้', 'Bets or raises as a share of tracked postflop actions'],
 ] as const
 const LEAK_METRIC = {
@@ -42,6 +41,7 @@ const POOL = [
 ] as const
 
 const statusLabels = {
+  lowSample: {th:'ตัวอย่างน้อย', en:'Low sample'},
   ok: {th:'ปกติ', en:'OK'}, watch: {th:'จับตา',en:'Watch'}, leak: {th:'ควรรีวิว',en:'Leak'},
   profitableExploit: {th:'อาจปรับเข้ากับพูลได้',en:'Potential profitable exploit'},
 } as const
@@ -55,7 +55,7 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
   })), [stats.graph, isBB])
   const local = (thai:string, english:string) => th ? thai : english
   const fmt = (usd:number,bb:number,signed=false) => money(isBB?bb:usd,unit,signed)
-  const sample = (n:number) => <span className="pt-sample">n={number(n)}{n < 30 && <span className="pt-small-sample">{local('ตัวอย่างน้อย','Low sample')}</span>}</span>
+  const sample = (n:number) => <span className="pt-sample">n={n.toLocaleString('en-US')}{n < 30 && <span className="pt-small-sample">{local('ตัวอย่างน้อย','Low sample')}</span>}</span>
 
   return <main className="pt-dashboard" aria-label={local('แดชบอร์ด','Dashboard')}>
     <div className="pt-dash-overview">
@@ -76,7 +76,7 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
       <article className="pt-kpi" title={local('ประมาณตามสัดส่วนเงินที่ Hero ลงพอต ไม่ใช่ค่าธรรมเนียมรายคนจากเว็บไซต์','Weighted contributed estimate, not an individual fee statement from the site')}>
         <header><span>{local('ค่าธรรมเนียมตามสัดส่วน','Weighted fees')}</span><Coins size={18}/></header>
         <strong>{fmt(stats.fees,stats.feesBB)}</strong>
-        <p>{stats.feesBB100 === null ? '—' : number(stats.feesBB100)} bb/100 · Rake {fmt(stats.rake,stats.rakeBB)} · JP {fmt(stats.jackpot,stats.jackpotBB)}</p>
+        <p>{stats.feesBB100 === null ? '—' : decimal.format(stats.feesBB100)} bb/100 · Rake {fmt(stats.rake,stats.rakeBB)} · JP {fmt(stats.jackpot,stats.jackpotBB)}</p>
       </article>
       <article className="pt-kpi">
         <header><span>{local('กำไรแยกตาม Showdown','Showdown split')}</span><Gauge size={18}/></header>
@@ -117,7 +117,7 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
           <th scope="row"><span className="pt-pos">{pos.position === 'UTG' ? 'LJ / UTG' : pos.position}</span></th>
           <td>{pos.hands.toLocaleString()}</td><td className={tone(pos.netBB)}>{fmt(pos.net,pos.netBB,true)}</td>
           <td className={tone(pos.hands ? pos.bb100 : null)}>{pos.bb100 === null ? '—' : deltaText(pos.bb100,'')}</td>
-          {(['vpip','pfr','rfi','threeBet'] as const).map(k=><td key={k} title={'n='+number(pos.stats[k].n)}>{pct(pos.stats[k].pct)}</td>)}
+          {(['vpip','pfr','rfi','threeBet'] as const).map(k=><td key={k} title={'n='+pos.stats[k].n.toLocaleString('en-US')}>{pct(pos.stats[k].pct)}</td>)}
         </tr>)}</tbody>
       </table></div>
     </section>
@@ -136,7 +136,7 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
                 row.benchmark==='illustrative' ? local('ค่าเทียบคร่าว ๆ','Illustrative') : local('ค่าที่เผยแพร่','Published')}
             </small></td>
             <td>{row.delta===null?'—':deltaText(row.delta,winrate?' bb/100':' pp')}</td>
-            <td>{sample(row.n)}</td>
+            <td><span className="pt-sample">n={row.n.toLocaleString('en-US')}</span></td>
             <td><span className={'pt-status '+row.status}>{statusLabels[row.status][lang]}</span></td>
             <td className="pt-insight">{row.interpretation[lang]}</td>
             <td><button className="pt-review-link" onClick={() => onReview({...row.filter,label})}>{local('ดูแฮนด์','Review hands')}<ArrowRight size={13}/></button></td>

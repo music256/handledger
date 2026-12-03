@@ -60,7 +60,8 @@ export function makeProfitGeometry(points: readonly ProfitPoint[]) {
   return { x, y, paths, ticks: Array.from({length:5}, (_, i) => lo + (hi - lo) * i / 4) }
 }
 
-const nf = new Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:1})
+const usdTick = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'})
+const bbTick = new Intl.NumberFormat('en-US', {minimumFractionDigits:1, maximumFractionDigits:1})
 export function ProfitChart({ points, unit, lang }: { points: ProfitPoint[]; unit: Unit; lang: Lang }) {
   const [hover, setHover] = useState<number | null>(null)
   const {x, y, paths, ticks} = useMemo(() => makeProfitGeometry(points), [points])
@@ -99,7 +100,7 @@ export function ProfitChart({ points, unit, lang }: { points: ProfitPoint[]; uni
           }}>
           {ticks.map((t, i) => <g key={i}>
             <line x1={L} x2={R} y1={y(t)} y2={y(t)} className="pt-chart-grid" vectorEffect="non-scaling-stroke" />
-            <text x={L-9} y={y(t)+4} textAnchor="end">{unit === 'usd' ? '$' : ''}{nf.format(t)}</text>
+            <text x={L-9} y={y(t)+4} textAnchor="end">{unit === 'usd' ? usdTick.format(t) : bbTick.format(t) + ' bb'}</text>
           </g>)}
           <line x1={L} x2={R} y1={y(0)} y2={y(0)} className="pt-chart-zero" vectorEffect="non-scaling-stroke"/>
           <text x={L} y={B+20}>0</text>

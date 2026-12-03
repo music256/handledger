@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, BarChart3, Database, FileUp, HandCoins, Layers3, Shield, Trash2 } from 'lucide-react'
+import { version } from '../package.json'
 import Dashboard from './dashboard/Dashboard'
 import Review from './review/Review'
 import type { Answer, Order } from './protocol'
@@ -114,7 +115,7 @@ export default function App(){
  return <>
  <header className="app-top">
    <div className="top-inner">
-    <a className="brand" href="/" aria-label="HandLedger"><span className="brand-ico"><HandCoins size={22}/></span><div className="brand-title">HandLedger <span>v1.0.0</span><small>POKER HAND TRACKER</small></div></a>
+    <a className="brand" href="/" aria-label="HandLedger"><span className="brand-ico"><HandCoins size={22}/></span><div className="brand-title">HandLedger <span>v{version}</span><small>POKER HAND TRACKER</small></div></a>
     <div className="top-side">
      <div className="privacy"><Shield size={15}/> {t('ข้อมูลอยู่ในเบราว์เซอร์ 100%','100% Local in Browser')}</div>
      <div className="seg" aria-label={t('ภาษา','Language')}>

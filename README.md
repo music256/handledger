@@ -1,4 +1,4 @@
-# HandLedger · Poker Hand Tracker v1.0.0
+# HandLedger · Poker Hand Tracker
 
 A TH/EN, installable, browser-only poker hand history tracker and reviewer for
 GG / Natural8 and ACR / WPN No-Limit Hold’em cash games. No accounts,
@@ -61,8 +61,8 @@ not permanent storage; copy it before leaving.
   display the shared gross pot, not a second independent pot.
 - **Leak Finder:** RFI references a published 6-max 100bb opening-chart
   example. Other rows are illustrative review thresholds, not universal GTO
-  output. Stack depth, rake, sizing and pool affect all comparisons. Samples
-  below 30 are flagged.
+  output. Stack depth, rake, sizing and pool affect all comparisons. Leak Finder shows a low-sample status below 100
+  opportunities, or below 500 BB hands for BB winrate.
 - **Pool stats** count observed responses and opportunities, not the number of
   imported hands. Last Session separates hands when their gap exceeds 30 minutes.
 
