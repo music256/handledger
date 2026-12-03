@@ -3,6 +3,8 @@ import { Activity, BarChart3, Database, FileUp, HandCoins, Layers3, Shield, Tras
 import { version } from '../package.json'
 import Dashboard from './dashboard/Dashboard'
 import Review from './review/Review'
+import CloudSync from './cloud/CloudSync'
+import type { CloudOperation, CloudProgress } from './cloud/transfer'
 import type { Answer, Order } from './protocol'
 import type { HandMeta, ImportProgress, Lang, ParsedHand, ReviewFilter, Site, Unit } from './types'
 
@@ -27,6 +29,8 @@ export default function App(){
  const [ready,setReady]=useState(false)
  const [clearing,setClearing]=useState(false)
  const [progress,setProgress]=useState<ImportProgress>(INITIAL)
+ const [cloudProgress,setCloudProgress]=useState<CloudProgress|null>(null)
+ const cloudBusy=Boolean(cloudProgress?.busy)
  const [error,setError]=useState('')
  const [requestedFilter,setRequestedFilter]=useState<ReviewFilter|null>(null)
  const data=useRef(new Map<string,HandMeta>())
@@ -52,14 +56,23 @@ export default function App(){
    else if(m.type==='progress'){
     working.current=m.progress.busy;setProgress(m.progress)
     if(!m.progress.busy)publish()
+   }else if(m.type==='cloud-progress'){
+    working.current=m.progress.busy;setCloudProgress(m.progress)
+    if(!m.progress.busy&&m.progress.operation==='restore')publish()
    }else if(m.type==='detail'){
     const req=requests.current.get(m.id)
     if(req){requests.current.delete(m.id);if(m.error)req.rej(new Error(m.error));else req.res(m.hand)}
    }else if(m.type==='cleared'){
     data.current.clear();publish();setClearing(false);setStakes('all');setProgress(INITIAL);setRequestedFilter(null)
-   }else if(m.type==='error'){setError(m.message);setClearing(false)}
+   }else if(m.type==='error'){
+    setError(m.message);setClearing(false)
+    setCloudProgress(p=>p?.busy?{...p,busy:false,phase:'done',error:'storage'}:p)
+   }
   }
-  w.onerror=(e)=>{setError(e.message||'Worker unavailable');setReady(false);setClearing(false);working.current=false;setProgress(INITIAL)}
+  w.onerror=(e)=>{
+   setError(e.message||'Worker unavailable');setReady(false);setClearing(false);working.current=false;setProgress(INITIAL)
+   setCloudProgress(p=>p?.busy?{...p,busy:false,phase:'done',error:'storage'}:p)
+  }
   w.postMessage({type:'boot'} satisfies Order)
   const pending=requests.current
   return ()=>{w.terminate();for(const r of pending.values())r.rej(new Error('Worker disconnected'));pending.clear()}
@@ -106,6 +119,14 @@ export default function App(){
   setError('');setTab('review');setProgress({...INITIAL,busy:true,total:order.files?.length??1})
   worker.current.postMessage(order)
  }
+ function cloudTransfer(operation:CloudOperation,ownerKey:string){
+  const w=worker.current
+  if(!w||!ownerKey||!ready||working.current||clearing||(operation==='sync'&&!data.current.size))return
+  working.current=true
+  const total=data.current.size
+  setCloudProgress({operation,busy:true,processed:0,total:operation==='sync'?total:null,transferred:0,duplicates:0,skipped:0,phase:'transfer'})
+  w.postMessage({type:'cloud',operation,ownerKey,total} satisfies Order)
+ }
  function clear(){
   if(!ready||working.current||clearing||!hands.length)return
   if(!window.confirm(t('ลบประวัติแฮนทั้งหมดจากเบราว์เซอร์นี้หรือไม่? ไฟล์ต้นฉบับจะไม่ถูกลบ','Clear all saved hands from this browser? Your original files will not be removed.')))return
@@ -117,7 +138,8 @@ export default function App(){
    <div className="top-inner">
     <a className="brand" href="/" aria-label="HandLedger"><span className="brand-ico"><HandCoins size={22}/></span><div className="brand-title">HandLedger <span>v{version}</span><small>POKER HAND TRACKER</small></div></a>
     <div className="top-side">
-     <div className="privacy"><Shield size={15}/> {t('ข้อมูลอยู่ในเบราว์เซอร์ 100%','100% Local in Browser')}</div>
+     <div className="privacy"><Shield size={15}/> {t('ข้อมูลอยู่ในเครื่องเป็นค่าเริ่มต้น','Local by default')}</div>
+     <CloudSync lang={lang} count={hands.length} disabled={!ready||progress.busy||clearing} progress={cloudProgress} onTransfer={cloudTransfer}/>
      <div className="seg" aria-label={t('ภาษา','Language')}>
        <button aria-pressed={lang==='th'} onClick={()=>setLang('th')}>TH</button><button aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button>
      </div>
@@ -126,12 +148,12 @@ export default function App(){
  </header>
  <main className="app-shell">
   <section className="workspace-head">
-   <div><div className="eyebrow"><Activity size={14}/> {t('พื้นที่รีวิวส่วนตัว','YOUR PRIVATE REVIEW WORKSPACE')}</div><h1>{t('วิเคราะห์เกมจากแฮนจริง','Review the hands you played')}</h1><p>{t('GG / Natural8 และ ACR · ไม่มีบัญชี ไม่มีการส่งไฟล์','GG / Natural8 and ACR · No accounts, no uploads')}</p></div>
+   <div><div className="eyebrow"><Activity size={14}/> {t('พื้นที่รีวิวส่วนตัว','YOUR PRIVATE REVIEW WORKSPACE')}</div><h1>{t('วิเคราะห์เกมจากแฮนจริง','Review the hands you played')}</h1><p>{t('GG / Natural8 และ ACR · ใช้ในเครื่องได้โดยไม่ต้องซิงก์','GG / Natural8 and ACR · Use locally without syncing')}</p></div>
    <div className="management">
     <span className="stored" aria-live="polite"><Database size={15}/> {ready?hands.length.toLocaleString():t('กำลังอ่าน…','Loading…')} {t('แฮนที่เก็บไว้','stored hands')}</span>
     <input hidden type="file" ref={fileInput} multiple accept=".txt,.zip" onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';importData({type:'import',files})}}/>
-    <button className="btn primary" disabled={!ready||progress.busy||clearing} onClick={()=>fileInput.current?.click()}><FileUp size={16}/> {t('นำเข้า','Import')} .txt / .zip</button>
-    <button className="btn danger" disabled={!ready||progress.busy||!hands.length||clearing} onClick={clear}><Trash2 size={15}/> {t('ล้างข้อมูลที่บันทึก','Clear saved data')}</button>
+    <button className="btn primary" disabled={!ready||progress.busy||clearing||cloudBusy} onClick={()=>fileInput.current?.click()}><FileUp size={16}/> {t('นำเข้า','Import')} .txt / .zip</button>
+    <button className="btn danger" disabled={!ready||progress.busy||!hands.length||clearing||cloudBusy} onClick={clear}><Trash2 size={15}/> {t('ล้างข้อมูลที่บันทึก','Clear saved data')}</button>
    </div>
   </section>
   <section className="scope-bar card" aria-label={t('ตัวกรองทั้งหมด','Global filters')}>
@@ -150,6 +172,6 @@ export default function App(){
   </div>
   {tab==='dash'&&<section id="dash-panel" role="tabpanel" aria-labelledby="tab-dashboard"><Dashboard hands={filtered} lang={lang} unit={unit} onReview={f=>{setRequestedFilter({...f});setTab('review')}}/></section>}
   <section id="review-panel" hidden={tab!=='review'} role="tabpanel" aria-labelledby="tab-review"><Review hands={filtered} lang={lang} unit={unit} setUnit={setUnit} loadHand={loadHand} importFiles={files=>importData({type:'import',files})} importText={text=>importData({type:'import',text})} progress={progress} requestedFilter={requestedFilter}/></section>
-  <footer className="foot"><Shield size={13}/> {t('HH เก็บในเครื่องของคุณเท่านั้น การล้างข้อมูลเว็บไซต์จะลบประวัติที่นำเข้า','Hand histories stay on your device. Clearing site data removes imported hands.')}</footer>
+  <footer className="foot"><Shield size={13}/> {t('HH อยู่ในเครื่องจนกว่าคุณกด Cloud Sync เอง การล้างข้อมูลเว็บไซต์จะลบประวัติในเครื่อง','Hand histories stay on this device unless you explicitly sync. Clearing site data removes local histories.')}</footer>
  </main></>
 }

@@ -1,0 +1,20 @@
+.hl-cloud-top{white-space:nowrap;color:var(--accent)}
+.hl-cloud-indicator{width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #2d5150}
+.hl-cloud-modal{padding:0;margin:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:15px;width:min(560px,calc(100vw - 20px));max-height:93dvh;overflow:auto;overscroll-behavior:contain}
+.hl-cloud-modal::backdrop{background:#04070bdb}
+.hl-cloud-head{display:flex;align-items:center;gap:10px;padding:15px 17px;border-bottom:1px solid var(--line)}
+.hl-cloud-icon{display:grid;place-items:center;width:37px;height:37px;border-radius:9px;background:#233b3c;color:var(--accent)}
+.hl-cloud-head h2{font-weight:760;font-size:19px;margin:0}
+.hl-cloud-head p,.hl-cloud-body p{font-size:13px;color:var(--muted);margin:4px 0}
+.hl-cloud-close{margin-inline-start:auto}
+.hl-cloud-body{padding:15px 17px}
+.hl-cloud-label{display:flex;align-items:center;gap:5px;margin:14px 0 5px;font-weight:680;font-size:13px}
+.hl-cloud-key{width:100%}
+.hl-cloud-line,.hl-cloud-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+.hl-cloud-line small{font-size:11px;color:var(--accent)}
+.hl-cloud-warning{margin-top:13px;display:flex;gap:9px;border:1px solid #655334;background:#272216;border-radius:9px;padding:9px;color:#f4d9a1;font-size:13px}
+.hl-cloud-warning svg{flex:none;margin-top:3px}
+.hl-cloud-warning p{color:#e2ca9c}
+.hl-cloud-actions{margin-top:13px}
+.hl-cloud-progress{margin-top:13px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.hl-cloud-progress progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin-bottom:8px}

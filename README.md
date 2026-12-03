@@ -1,8 +1,9 @@
 # HandLedger · Poker Hand Tracker
 
-A TH/EN, installable, browser-only poker hand history tracker and reviewer for
-GG / Natural8 and ACR / WPN No-Limit Hold’em cash games. No accounts,
-analytics, backend, hand uploads, or All-in EV/equity simulation.
+A TH/EN, installable, local-first poker hand history tracker and reviewer for
+GG / Natural8 and ACR / WPN No-Limit Hold’em cash games. Public use requires
+no login and does not upload hands. v2.0 adds opt-in, single-owner cloud backup
+and read-only Remote MCP. No tracking or All-in EV/equity simulation.
 
 ## Start locally
 
@@ -16,14 +17,22 @@ npm run build
 npm run preview
 ```
 
-Deploy as a static Vite project on Vercel: build with `npm run build`, publish
-`dist`. The build generates a versioned service worker for the application shell
+Deploy as a Vite project on Vercel: build with `npm run build`, publish
+`dist`. Vercel also builds the three optional, authenticated `api/` functions.
+Plain Vite dev/preview serves the public app without the serverless routes. The build generates a versioned service worker for the application shell
 and Worker scripts. After the shell has cached, both the tracker and import work
 offline. Hand histories are stored in IndexedDB **in this browser and this
 origin**; different hostnames, devices, private windows and browser profiles
 do not share data. Keep your original exports as backup. Clearing browser data
 or using **Clear saved data** removes the stored hands from the current origin
 (not the original files).
+
+## Owner Cloud Sync and MCP
+
+See [คู่มือตั้งค่า Owner Cloud (ภาษาไทย)](docs/owner-cloud.th.md).
+Use `DATABASE_URL` and `OWNER_SECRET_KEY` as production-only server
+environment variables. Without an owner key the public app makes no cloud
+requests. Never place a real key, connection string or hand export in GitHub.
 
 ## Import and review
 
