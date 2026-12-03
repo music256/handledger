@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMcpHandler } from '../api/mcp'
+import { createMcpHandler } from '../api/mcp.js'
+import { authorizeOwner } from './http.js'
+import { getOAuthConfig, PROTECTED_RESOURCE_METADATA_URL } from './oauth-config.js'
+import { issueAccessToken } from './oauth-crypto.js'
 import { parseHand } from '../src/parser'
 import { toMeta } from '../src/db'
 import { createCloudTools, makeSnapshot } from './cloud-stats'
@@ -7,7 +10,7 @@ import type { HandQuery, MetaFilter } from './store'
 import type { ParsedHand } from '../src/types'
 
 const endpoint='https://tracker.example/mcp'
-const secret='synthetic-test-owner-secret'
+const secret='synthetic-test-owner-secret-32-char-fixture'
 const auth={ Authorization:'Bearer '+secret }
 const GG=`Poker Hand #TEST9: Hold'em No Limit ($0.01/$0.02) - 2025/01/02 03:04:05
 Table 'Synthetic' 6-max Seat #1 is the button
@@ -97,6 +100,41 @@ describe('MCP owner security and transport',()=>{
     expect((await fetch(req('tools/list',undefined,{...auth,Origin:'https://tracker.example'}))).status).toBe(200)
     expect((await fetch(req('tools/list',undefined,{...auth,Origin:'https://tracker.example.evil.invalid'}))).status).toBe(403)
     expect((await fetch(req('tools/list',undefined,{...auth,Origin:'null'}))).status).toBe(403)
+  })
+  it('includes scoped OAuth discovery on every 401, accepts OAuth Bearer only on MCP, and rejects conflicts',async()=>{
+    vi.stubEnv('OAUTH_CLIENT_ID','synthetic-oauth-client')
+    vi.stubEnv('OAUTH_CLIENT_SECRET','synthetic-distinct-client-secret-32-char-fixture')
+    const {fetch,getData}=handler()
+    const token=issueAccessToken(getOAuthConfig()!).access_token
+    const oAuthHeaders={Authorization:'Bearer '+token}
+    const missing=await fetch(req('tools/list',undefined,{}))
+    expect(missing.status).toBe(401)
+    expect(missing.headers.get('WWW-Authenticate')).toContain('resource_metadata="'+PROTECTED_RESOURCE_METADATA_URL+'"')
+    expect(missing.headers.get('WWW-Authenticate')).toContain('scope="mcp:read"')
+    expect(missing.headers.get('WWW-Authenticate')).not.toContain('error="invalid_token"')
+    const rejects:HeadersInit[]=[
+      {Authorization:'Bearer '+token+'.invalid'},
+      {'x-api-key':token},
+      {...oAuthHeaders,'x-api-key':secret},
+      {...auth,'x-api-key':token},
+    ]
+    for (const headers of rejects) {
+      const rejected=await fetch(req('tools/list',undefined,headers))
+      expect(rejected.status).toBe(401)
+      expect(rejected.headers.get('WWW-Authenticate')).toContain('error="invalid_token"')
+      expect(rejected.headers.get('WWW-Authenticate')).toContain(PROTECTED_RESOURCE_METADATA_URL)
+    }
+    // The same valid OAuth access token cannot authorize sync/restore.
+    expect(authorizeOwner(req('tools/list',undefined,oAuthHeaders))?.status).toBe(401)
+    expect(getData).not.toHaveBeenCalled()
+    expect((await fetch(req('tools/list',undefined,oAuthHeaders))).status).toBe(200)
+    expect((await content(await fetch(tool('get_overall_stats',{},oAuthHeaders)))).overall.hands).toBe(2)
+    vi.stubEnv('OAUTH_CLIENT_SECRET','synthetic-rotated-client-secret-32-char-fixture')
+    expect((await fetch(req('tools/list',undefined,oAuthHeaders))).status).toBe(401)
+    expect((await fetch(req('tools/list',undefined,auth))).status).toBe(200)
+    vi.stubEnv('OWNER_SECRET_KEY','legacy-short-owner-key')
+    expect(getOAuthConfig()).toBeNull()
+    expect((await fetch(req('tools/list',undefined,{'x-api-key':'legacy-short-owner-key'}))).status).toBe(200)
   })
   it('handshakes with legacy clients and does not invent sessions',async()=>{
     const {fetch,getData}=handler()
