@@ -9,6 +9,20 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: handledger_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d handledger_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -19,4 +33,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        env:
+          TZ: UTC
+          HANDLEDGER_TEST_DATABASE_URL: postgresql://postgres:local-ci-only@localhost:${{ job.services.postgres.ports[5432] }}/handledger_ci
       - run: npm run build

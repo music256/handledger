@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { runCloud } from './cloud/operations'
 import { decodeText, parseHand, splitHands } from './parser'
 import { clearSaved, getHand, scanMeta, storeBatch, toMeta } from './db'
 import type { Answer, Order } from './protocol'
@@ -9,8 +10,9 @@ const LIMIT=256*1024*1024
 const BATCH=300
 const MAX_ARCHIVE_ENTRIES=1000
 let importing=false
+let cloudWorking=false
 async function importAll(files:File[]|undefined,text:string|undefined){
- if(importing)return
+ if(importing||cloudWorking)return
  importing=true
  const p:ImportProgress={busy:true,done:0,total:(files?.length??0)+(text!==undefined?1:0),imported:0,duplicates:0,skipped:0,failures:0}
  let batch:{hand:ParsedHand;meta:HandMeta}[]=[]
@@ -79,7 +81,17 @@ self.onmessage=async(event:MessageEvent<Order>)=>{
  try{
   if(m.type==='boot'){await scanMeta(rows=>post({type:'meta',rows}));post({type:'ready'})}
   else if(m.type==='import')await importAll(m.files,m.text)
-  else if(m.type==='clear'&&!importing){await clearSaved();post({type:'cleared'})}
+  else if(m.type==='cloud'){
+   if(importing||cloudWorking){
+    post({type:'cloud-progress',progress:{operation:m.operation,busy:false,processed:0,total:null,transferred:0,duplicates:0,skipped:0,phase:'done',error:'storage'}})
+    return
+   }
+   cloudWorking=true
+   try{
+    await runCloud(m.operation,m.ownerKey,m.total,progress=>post({type:'cloud-progress',progress}),rows=>post({type:'meta',rows}))
+   }finally{cloudWorking=false}
+  }
+  else if(m.type==='clear'&&!importing&&!cloudWorking){await clearSaved();post({type:'cleared'})}
   else if(m.type==='get'){
    try{post({type:'detail',id:m.id,hand:await getHand(m.key)})}
    catch(e){post({type:'detail',id:m.id,error:e instanceof Error?e.message:'Read failed'})}

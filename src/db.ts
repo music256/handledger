@@ -95,3 +95,19 @@ export async function clearSaved(){
  tx.objectStore('hands').clear()
  await finish
 }
+
+/** Local owner export: bounded reads preserve the original raw string and import timestamp. */
+export async function* readCloudHands():AsyncGenerator<import('./cloud/transfer').CloudHand> {
+ const d=await db()
+ let after:string|undefined
+ const limit=96
+ for(;;){
+  const search=after===undefined?undefined:IDBKeyRange.lowerBound(after,true)
+  const page=await wait(d.transaction('hands').objectStore('hands').getAll(search,limit)) as ParsedHand[]
+  for(const hand of page){
+   yield {hand_id:hand.key,raw_text:hand.raw,played_at:hand.timestamp}
+  }
+  if(page.length<limit)return
+  after=page[page.length-1].key
+ }
+}
