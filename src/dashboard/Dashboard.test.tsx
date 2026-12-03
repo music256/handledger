@@ -9,7 +9,17 @@ import { version } from '../../package.json'
 
 describe('Dashboard presentation', () => {
   it('renders the release version from the package manifest', () => {
-    expect(renderToStaticMarkup(<App/>)).toContain('<span>v' + version + '</span>')
+    expect(renderToStaticMarkup(<App/>)).toContain('<span class="version-pill">v' + version + '</span>')
+  })
+
+  it('shows the exact local-first notice, no fixed stake in the header, and the original QR asset in the support dialog', () => {
+    const html = renderToStaticMarkup(<App/>)
+    const header = html.split('</header>',1)[0]
+    expect(header).not.toMatch(/NL2|6-Max|\$0\.01/)
+    expect(html).toContain('🛡️ รองรับไฟล์ Hand History ของ Natural8 (GGNetwork) และ ACR (WPN) เท่านั้น • ประมวลผลในเครื่อง 100%')
+    expect(html).toContain('All Stakes')
+    expect(html).toContain('src="/promptpay-qr.jpg"')
+    expect(html.indexOf('class="app-footer"')).toBeLessThan(html.indexOf('aria-controls="hl-cloud-modal"'))
   })
   it.each([
     ['th', 'ภาพรวมการเล่น', 'ยังไม่มีแฮนด์ในช่วงที่เลือก', 'ดูแฮนด์'],
@@ -53,6 +63,16 @@ Hero collected $0.05 from pot
 Total pot $0.05 | Rake $0`
     const result = renderToStaticMarkup(<Dashboard hands={[toMeta(parseHand(raw)!)]} lang="en" unit="usd" onReview={() => {}} />)
     for (const value of ['100.0%', '+150.0 bb/100', '+84.0 pp', 'n=1<']) expect(result).toContain(value)
+  })
+
+  it('uses selected stake labels even when the filter has no matching hands and omits unsupported EV', () => {
+    const html = renderToStaticMarkup(<Dashboard hands={[]} stakeLabels={['$0.01/$0.02', '$0.05/$0.10']} lang="en" unit="bb" onReview={() => {}} />)
+    expect(html).toContain('<strong>0</strong><p class="pt-kpi-stakes"')
+    expect(html).toContain('$0.01/$0.02, $0.05/$0.10')
+    expect(html).toContain('Results by position')
+    expect(html).toContain('Winrate')
+    expect(html).not.toContain('All-in EV')
+    expect(html).not.toContain('1,842')
   })
 
   it.each([

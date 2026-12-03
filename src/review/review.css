@@ -42,8 +42,6 @@
 .rv .rv-card-chip[data-suit=h] { color:#be2c48 }
 .rv .rv-card-chip[data-suit=d] { color:#2865aa }
 .rv .rv-card-chip[data-suit=c] { color:#13744f }
-.rv[data-deck=two] .rv-card-chip[data-suit=d] { color:#be2c48 }
-.rv[data-deck=two] .rv-card-chip[data-suit=c] { color:#26333e }
 .rv .rv-card-chip.rv-diff { border:2px solid #eeab43; box-shadow:0 0 0 1px #eeab43 }
 .rv .rv-board { display:grid; gap:4px }
 .rv .rv-empty { text-align:center; padding:25px; color:var(--muted) }
@@ -54,8 +52,6 @@
 .rv .rv-dialog-header { border-bottom:1px solid var(--border) }
 .rv .rv-dialog-footer { border-top:1px solid var(--border) }
 .rv .rv-dialog-body { padding:12px; overflow:auto; overscroll-behavior-y:contain; min-height:0; flex:auto }
-.rv .rv-summary { display:flex; align-items:flex-start; flex-wrap:wrap; gap:14px; padding:10px; margin-bottom:12px; border-radius:9px; background:#0d141d }
-.rv .rv-summary label { display:block; font-size:11px; color:var(--muted); margin-bottom:5px }
 .rv .rv-street { margin:7px 0; border:1px solid var(--border); border-radius:9px; overflow:hidden }
 .rv .rv-street-head { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:5px 9px; background:#203555; color:#c8e1ff; font-weight:750; font-size:.8rem }
 .rv .rv-street[data-street=flop] .rv-street-head { background:#14392c; color:#bff4dd }
@@ -75,3 +71,78 @@
 .rv .rv-dialog[open]{margin:auto}
 .rv .rv-dialog-footer .rv-dialog-status{flex-basis:100%;margin-left:auto;text-align:right}
 @media(max-width:680px){.rv .rv-dialog-footer .rv-row{gap:4px}.rv .rv-dialog-footer button{font-size:12px;padding-inline:6px}.rv .rv-dialog-status{width:100%;text-align:left}}
+
+/* Explorer and Spot Viewer, isolated to the review subtree. */
+.rv { --surface:#131b17; --inset:#0e1511; --border:#293830; --muted:#a2b5aa; --accent:#84e7b5; --text:#edf6f0 }
+.rv .rv-explorer { margin-bottom:12px }
+.rv .rv-explorer-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px }
+.rv .rv-explorer-head h2 { margin:0 }
+.rv button,.rv select,.rv input { background:#1b2922 }
+.rv button:hover:not(:disabled) { border-color:#547b64; background:#213a2d }
+.rv button[aria-pressed=true],.rv .rv-primary { color:#102c21; background:#84e7b5; border-color:#84e7b5 }
+.rv button.rv-primary:hover { background:#a0f0c6 }
+.rv .rv-units { display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:8px; background:#101914 }
+.rv .rv-units button { min-width:33px; border:none; border-radius:5px; font-variant-numeric:tabular-nums }
+.rv .rv-icon-btn { min-width:30px; width:30px; height:30px; padding:0; flex:none }
+.rv table { min-width:740px }
+.rv th { background:#18251e; color:#c4d5ca }
+.rv td { border-color:#243229 }
+.rv th:first-child { width:88px }
+.rv th:nth-child(2) { width:188px }
+.rv th:last-child,.rv td:last-child { text-align:right }
+.rv .rv-tr:nth-child(even) { background:#152019 }
+.rv .rv-tr:hover,.rv .rv-tr:focus-within { background:#1b3024 }
+.rv .rv-tr td:first-child .rv-row { flex-wrap:nowrap }
+.rv .rv-id,.rv .rv-datetime,.rv .rv-money,.rv .rv-pot { font-family:ui-monospace,SFMono-Regular,Consolas,monospace }
+.rv .rv-datetime { color:var(--muted); font-size:.72rem }
+.rv .rv-badge { border-color:#3b5949; background:#1b3025; color:#b2d7c0 }
+.rv .rv-badge-special { border-color:#776337; background:#332b1b; color:#efce8c }
+.rv .rv-villains { display:flex; flex-wrap:wrap; gap:5px 9px; max-width:210px }
+.rv .rv-villain { display:flex; flex:none }
+.rv .rv-empty button { margin-top:8px }
+.rv .rv-card-chip { width:26px; height:29px; border-radius:5px; border:1px solid #738378; box-shadow:inset 0 -2px #0002; color:#fff; background:#323940; font-size:12px }
+.rv .rv-card-chip[data-suit=h] { color:#fff; background:#ae2f48; border-color:#f4788b }
+.rv .rv-card-chip[data-suit=d] { color:#fff; background:#2756a9; border-color:#82abf5 }
+.rv .rv-card-chip[data-suit=c] { color:#fff; background:#19804f; border-color:#71de9f }
+.rv .rv-card-chip.rv-diff { border:2px solid #ffc560; box-shadow:0 0 0 1px #7a5120 }
+.rv .rv-dialog[open] { position:fixed; inset:0 0 0 auto; height:100dvh; max-height:100dvh; max-width:100%; width:min(560px,100vw); margin:0; border-radius:0; border-top:0; border-right:0; border-bottom:0; background:#121a16; box-shadow:-12px 0 32px #0008 }
+.rv .rv-dialog-header,.rv .rv-dialog-footer { background:#17231c; flex:none }
+.rv .rv-dialog::backdrop { background:#070b09ac; backdrop-filter:none }
+.rv .rv-dialog-body { padding:14px; overscroll-behavior:contain }
+.rv .rv-spot-kicker { display:block; color:#8cdfb0; font-size:.7rem; font-weight:750; text-transform:uppercase; letter-spacing:.1em; margin-bottom:4px }
+.rv .rv-felt-stage { position:relative; height:294px; isolation:isolate; max-width:520px; margin:0 auto }
+.rv .rv-felt { position:absolute; inset:13% 9%; border-radius:46%/48%; background:radial-gradient(ellipse at center,#325747 0%,#213d30 62%,#182d24 100%); border:5px solid #26392e; box-shadow:inset 0 0 25px #0008,0 8px 18px #0005 }
+.rv .rv-felt-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); display:grid; justify-items:center; gap:7px; text-align:center; max-width:56%; width:max-content }
+.rv .rv-felt-values { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; align-items:center }
+.rv .rv-felt-pot,.rv .rv-felt-result { background:#13251d; border:1px solid #537165; border-radius:99px; padding:3px 7px; color:#dcf1e4; white-space:nowrap; font-size:11px; line-height:1.2 }
+.rv .rv-felt-result { background:#112d21 }
+.rv .rv-felt-seat { position:absolute; top:var(--seat-y); left:var(--seat-x); transform:translate(-50%,-50%); min-width:62px; width:min(98px,21%); max-width:98px; border-radius:9px; }
+.rv .rv-felt-seat-inner { display:grid; justify-items:center; gap:2px; border:1px solid #496152; border-radius:9px; background:#18261e; padding:4px 4px 5px; text-align:center; box-shadow:0 4px 9px #0006 }
+.rv .rv-felt-hero .rv-felt-seat-inner { border-color:#85e6b6; background:#203d2e }
+.rv .rv-felt-hero .rv-felt-name { color:#adf6ce }
+.rv .rv-felt-folded .rv-felt-seat-inner { opacity:.48 }
+.rv .rv-felt-name { font-weight:720; font-size:11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.rv .rv-felt-stack { color:#b9cebf; font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.rv .rv-dealer { position:absolute; right:-7px; top:-7px; z-index:1; display:grid; place-items:center; background:#ffd576; color:#292010; width:19px; height:19px; box-shadow:0 1px 3px #0009; border:1px solid #fff0bc; border-radius:50%; font-weight:850; font-size:10px }
+.rv .rv-fees { text-align:center; margin:2px 0 17px }
+.rv .rv-timeline-title { display:flex; gap:8px; align-items:center; padding-bottom:7px; margin:0; color:#cae7d4 }
+.rv .rv-street-head { background:#20342a; color:#cbe8d6 }
+.rv .rv-street[data-street=flop] .rv-street-head { background:#1d4030 }
+.rv .rv-action { display:grid; grid-template-columns:auto 1fr; gap:7px; align-items:baseline }
+.rv .rv-action>span:only-child { grid-column:1/-1 }
+.rv .rv-action-player { font-size:.73rem; font-weight:750; color:#9ab7a5 }
+.rv .rv-action-hero { background:#23392b; border-left-color:#8de5b6; color:#d0f1e0 }
+.rv .rv-action-hero .rv-action-player { color:#a3e8be }
+@media(max-width:450px){
+ .rv .rv-dialog-body { padding:9px }
+ .rv .rv-felt-stage { height:264px }
+ .rv .rv-felt-seat .rv-card-chip,.rv .rv-felt-center .rv-card-chip { width:22px; height:24px; font-size:10px }
+ .rv .rv-felt-center { gap:4px }
+ .rv .rv-felt-pot,.rv .rv-felt-result { font-size:10px; padding:2px 4px }
+ .rv .rv-felt-stack { font-size:9px }
+}
+.rv .rv-action:has(.rv-action-player){grid-template-columns:minmax(92px,min(35%,150px)) minmax(0,1fr)}
+.rv .rv-action-player { display:flex; align-items:baseline; gap:4px; min-width:0 }
+.rv .rv-action-position { flex:none }
+.rv .rv-action-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.rv .rv-units button[aria-pressed=true]{color:#aaf6cd;background:#2f5341;border-color:#3d6d55}
