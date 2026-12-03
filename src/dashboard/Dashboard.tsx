@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Activity, ArrowRight, CircleHelp, Coins, Gauge, ShieldCheck, Target, TrendingUp } from 'lucide-react'
+import { Activity, ArrowRight, CircleHelp, Coins, Gauge, Target } from 'lucide-react'
 import type { HandMeta, Lang, ReviewFilter, Unit } from '../types'
 import { summarize } from '../stats'
 import { money, ProfitChart } from './ProfitChart'
@@ -7,6 +7,7 @@ import './dashboard.css'
 
 interface DashboardProps {
   hands: HandMeta[]
+  stakeLabels?: string[]
   lang: Lang
   unit: Unit
   onReview: (filter: ReviewFilter) => void
@@ -18,26 +19,26 @@ const pct = (n: number | null) => n === null ? '—' : decimal.format(n) + '%'
 const tone = (n: number | null) => n === null || Math.abs(n) < .00001 ? '' : n > 0 ? 'pt-good' : 'pt-bad'
 
 const STAT = [
-  ['vpip', 'VPIP', 'ลงเงินเองก่อนฟลอป ไม่นับบลายด์หรือแอนที', 'Voluntarily invested preflop, excluding forced posts'],
-  ['pfr', 'PFR', 'เรสก่อนฟลอปอย่างน้อยหนึ่งครั้ง', 'Raised at least once preflop'],
-  ['threeBet', '3-Bet', 'รีเรสเมื่อเจอโอเพนเรสก่อนมี 3-Bet', 'Re-raised an open before any 3-Bet'],
-  ['foldTo3Bet', 'Fold to 3-Bet', 'หมอบเมื่อเจอ 3-Bet หลังจากเรสไปแล้ว', 'Folded to a 3-Bet after raising'],
-  ['coldCall', 'Cold Call', 'คอลเรสก่อนฟลอปโดยยังไม่ได้ลงเงินเอง', 'Called a preflop raise without prior voluntary investment'],
-  ['rfi', 'RFI', 'เปิดเรสคนแรกเมื่อทุกคนก่อนหน้าหมอบ ไม่นับ BB', 'Raised first-in after everyone before Hero folded; excludes BB'],
-  ['cBetFlop', 'C-Bet Flop', 'ผู้เรสคนสุดท้ายก่อนฟลอปเป็นฝ่ายเบ็ตฟลอปเมื่อมีโอกาส', 'Last preflop aggressor bet the flop when given the opportunity'],
-  ['foldToCBetFlop', 'Fold to C-Bet Flop', 'หมอบเมื่อเจอ C-Bet บนฟลอป', 'Folded when facing a flop continuation bet'],
-  ['wwsf', 'WWSF', 'มีกำไรสุทธิในแฮนด์ที่เห็นฟลอป', 'Finished with a net profit after seeing the flop'],
-  ['wtsd', 'WTSD', 'ไปถึง Showdown หลังเห็นฟลอป', 'Reached showdown after seeing the flop'],
+  ['vpip', 'VPIP', 'ลงเงินเองใน Preflop ไม่นับ Blind หรือ Ante', 'Voluntarily invested preflop, excluding forced posts'],
+  ['pfr', 'PFR', 'Raise ใน Preflop อย่างน้อยหนึ่งครั้ง', 'Raised at least once preflop'],
+  ['threeBet', '3-Bet', 'Re-raise เมื่อเจอ Open Raise ก่อนมี 3-Bet', 'Re-raised an open before any 3-Bet'],
+  ['foldTo3Bet', 'Fold to 3-Bet', 'Fold เมื่อเจอ 3-Bet หลังจาก Raise ไปแล้ว', 'Folded to a 3-Bet after raising'],
+  ['coldCall', 'Cold Call', 'Call หลังเจอ Raise ใน Preflop โดยยังไม่ได้ลงเงินเอง', 'Called a preflop raise without prior voluntary investment'],
+  ['rfi', 'RFI', 'Open Raise คนแรกเมื่อทุกคนก่อนหน้า Fold ไม่นับ BB', 'Raised first-in after everyone before Hero folded; excludes BB'],
+  ['cBetFlop', 'C-Bet Flop', 'ผู้ Raise คนสุดท้ายใน Preflop เป็นฝ่าย Bet บน Flop เมื่อมีโอกาส', 'Last preflop aggressor bet the flop when given the opportunity'],
+  ['foldToCBetFlop', 'Fold to C-Bet Flop', 'Fold เมื่อเจอ C-Bet บน Flop', 'Folded when facing a flop continuation bet'],
+  ['wwsf', 'WWSF', 'มีกำไรสุทธิในแฮนด์ที่เห็น Flop', 'Finished with a net profit after seeing the flop'],
+  ['wtsd', 'WTSD', 'ไปถึง Showdown หลังเห็น Flop', 'Reached showdown after seeing the flop'],
   ['wsd', 'W$SD', 'มีกำไรสุทธิเมื่อไปถึง Showdown', 'Finished with a net profit at showdown'],
-  ['aggression', 'Aggression %', 'เบ็ตหรือเรสต่อแอ็กชัน postflop ที่นับได้', 'Bets or raises as a share of tracked postflop actions'],
+  ['aggression', 'Aggression %', 'Bet หรือ Raise ต่อจำนวน Action ใน Postflop ที่นับได้', 'Bets or raises as a share of tracked postflop actions'],
 ] as const
 const LEAK_METRIC = {
   rfi:'RFI', threeBet:'3-Bet', foldTo3Bet:'Fold to 3-Bet', coldCall:'Cold Call', cBetFlop:'C-Bet Flop', bbWinrate:'BB Winrate',
 } as const
 const POOL = [
-  ['stealFold', 'หมอบเมื่อ Hero เปิดขโมย', 'Fold to Hero’s steal'],
-  ['foldToHero3Bet', 'หมอบเมื่อเจอ 3-Bet ของ Hero', 'Fold to Hero’s 3-Bet'],
-  ['foldToHeroCBet', 'หมอบเมื่อเจอ C-Bet Flop ของ Hero', 'Fold to Hero’s Flop C-Bet'],
+  ['stealFold', 'Fold to Hero’s steal', 'Fold to Hero’s steal'],
+  ['foldToHero3Bet', 'Fold to Hero’s 3-Bet', 'Fold to Hero’s 3-Bet'],
+  ['foldToHeroCBet', 'Fold to Hero’s Flop C-Bet', 'Fold to Hero’s Flop C-Bet'],
 ] as const
 
 const statusLabels = {
@@ -46,10 +47,14 @@ const statusLabels = {
   profitableExploit: {th:'อาจปรับเข้ากับพูลได้',en:'Potential profitable exploit'},
 } as const
 
-export default function Dashboard({hands, lang, unit, onReview}: DashboardProps) {
+export default function Dashboard({hands, stakeLabels, lang, unit, onReview}: DashboardProps) {
   const stats = useMemo(() => summarize(hands), [hands])
   const th = lang === 'th'
   const isBB = unit === 'bb'
+  const visibleStakes = useMemo(() => Array.from(new Set(hands.map(h => '$' + h.sb.toFixed(2) + '/$' + h.bb.toFixed(2)))),[hands])
+  const labels = stakeLabels?.length ? stakeLabels : visibleStakes
+  const activeStakes = labels.length ? labels.join(', ') : (th ? 'ทุกสเตค' : 'All stakes')
+  const maxPositionWinrate = Math.max(1,...stats.positions.map(pos => Math.abs(pos.bb100 ?? 0)))
   const values = useMemo(() => stats.graph.map(p => ({
     key: ''+p.id, handId:p.id, net:isBB?p.netBB:p.net, showdown:isBB?p.sdBB:p.sd, nonShowdown:isBB?p.nsdBB:p.nsd,
   })), [stats.graph, isBB])
@@ -57,23 +62,57 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
   const fmt = (usd:number,bb:number,signed=false) => money(isBB?bb:usd,unit,signed)
   const sample = (n:number) => <span className="pt-sample">n={n.toLocaleString('en-US')}{n < 30 && <span className="pt-small-sample">{local('ตัวอย่างน้อย','Low sample')}</span>}</span>
 
-  return <main className="pt-dashboard" aria-label={local('แดชบอร์ด','Dashboard')}>
-    <div className="pt-dash-overview">
-      <div><p className="pt-dash-eyebrow"><span/>{local('สรุปการเล่น','SESSION ANALYTICS')}</p><h1>{local('ภาพรวมการเล่น','Performance overview')}</h1><p>{local('ดูผลจริง ค่าเรค และจังหวะที่ควรหยิบมารีวิว','Track actual results, fees, and spots worth reviewing.')}</p></div>
-      <span className="pt-private-tag"><ShieldCheck size={15}/>{local('ข้อมูลอยู่ในเบราว์เซอร์','On-device data')}</span>
-    </div>
+  return <div className="pt-dashboard" aria-label={local('แดชบอร์ด','Dashboard')}>
+    <h1 className="pt-sr-only">{local('ภาพรวมการเล่น','Performance overview')}</h1>
     <section className="pt-kpi-grid" aria-label={local('ตัวเลขสำคัญ','Key metrics')}>
       <article className="pt-kpi">
-        <header><span>{local('จำนวนแฮนด์','Total hands')}</span><Activity size={18}/></header>
-        <strong>{stats.hands.toLocaleString()}</strong>
-        <p>{local('ในช่วงที่เลือก','In the selected range')}</p>
+        <header><span>{local('แฮนด์ทั้งหมด','Total hands')}</span></header>
+        <div>
+          <strong>{stats.hands.toLocaleString('en-US')}</strong>
+          <p className="pt-kpi-stakes" title={activeStakes}>{activeStakes}</p>
+        </div>
       </article>
       <article className="pt-kpi">
-        <header><span>{local('กำไรสุทธิ','Net Won')}</span><TrendingUp size={18}/></header>
-        <strong className={tone(stats.netBB)}>{fmt(stats.net,stats.netBB,true)}</strong>
-        <p>{stats.bb100 === null ? '— bb/100' : deltaText(stats.bb100,' bb/100')}</p>
+        <header><span>{local('กำไร / ขาดทุนสุทธิ','Net Won / Lost')}</span><span className="pt-kpi-chip pt-kpi-unit">{isBB ? 'BB' : 'USD'}</span></header>
+        <div>
+          <strong className={tone(stats.netBB)}>{fmt(stats.net,stats.netBB,true)}</strong>
+          <p className="pt-mono">{money(isBB ? stats.net : stats.netBB, isBB ? 'usd' : 'bb', true)}</p>
+        </div>
       </article>
-      <article className="pt-kpi" title={local('ประมาณตามสัดส่วนเงินที่ Hero ลงพอต ไม่ใช่ค่าธรรมเนียมรายคนจากเว็บไซต์','Weighted contributed estimate, not an individual fee statement from the site')}>
+      <article className="pt-kpi">
+        <header><span>Winrate</span><span className="pt-kpi-chip">bb/100</span></header>
+        <div>
+          <strong aria-label={stats.bb100 === null ? '— bb/100' : deltaText(stats.bb100,' bb/100')} className={tone(stats.bb100)}>{stats.bb100 === null ? '—' : deltaText(stats.bb100,'')}</strong>
+          <p>{local('อัตราชนะจากผลจริง','Actual winrate')}</p>
+        </div>
+      </article>
+      <article className="pt-kpi">
+        <header><span>{local('สถิติ Preflop','Preflop stats')}</span></header>
+        <div className="pt-kpi-preflop">
+          {(['vpip','pfr','threeBet'] as const).map((key,i) => <div key={key} title={'n='+stats.stats[key].n.toLocaleString('en-US')}>
+            <small>{['VPIP','PFR','3-Bet'][i]}</small><b>{pct(stats.stats[key].pct)}</b>
+          </div>)}
+        </div>
+      </article>
+      <article className="pt-kpi pt-kpi-positions">
+        <header><span>{local('ผลลัพธ์ตามตำแหน่ง','Results by position')}</span><span className="pt-kpi-chip">bb/100</span></header>
+        <ul className="pt-pos-bars">
+          {stats.positions.map(pos => {
+            const width = pos.bb100 === null ? 0 : Math.min(50, 50 * Math.abs(pos.bb100) / maxPositionWinrate)
+            return <li key={pos.position} title={pos.hands.toLocaleString('en-US') + ' ' + local('แฮนด์','hands')}>
+              <span>{pos.position}</span>
+              <span className="pt-pos-bar-track" aria-hidden="true">
+                {pos.bb100 !== null && pos.bb100 !== 0 && <span className={'pt-pos-bar-fill ' +(pos.bb100 > 0 ? 'profit' : 'loss')} style={{width:width+'%',left:(pos.bb100 > 0 ? 50 : 50 - width)+'%'}}/>}
+              </span>
+              <b className={tone(pos.bb100)}>{pos.bb100 === null ? '—' : deltaText(pos.bb100,'')}</b>
+            </li>
+          })}
+        </ul>
+      </article>
+    </section>
+    <ProfitChart points={values} lang={lang} unit={unit}/>
+    <section className="pt-kpi-extra" aria-label={local('ค่าธรรมเนียมและผลลัพธ์เพิ่มเติม','Fees and additional results')}>
+      <article className="pt-kpi" title={local('ประมาณตามสัดส่วนเงินที่ Hero ลง Pot ไม่ใช่ค่าธรรมเนียมรายคนจากเว็บไซต์','Weighted contributed estimate, not an individual fee statement from the site')}>
         <header><span>{local('ค่าธรรมเนียมตามสัดส่วน','Weighted fees')}</span><Coins size={18}/></header>
         <strong>{fmt(stats.fees,stats.feesBB)}</strong>
         <p>{stats.feesBB100 === null ? '—' : decimal.format(stats.feesBB100)} bb/100 · Rake {fmt(stats.rake,stats.rakeBB)} · JP {fmt(stats.jackpot,stats.jackpotBB)}</p>
@@ -91,11 +130,10 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
         <strong className="pt-good">{fmt(stats.cashDrop,stats.cashDropBB,true)}</strong>
         <p>{local('สุทธิไม่รวม Drop','Table Net excl. Cash Drop')}: {fmt(stats.tableNet,stats.tableNetBB,true)}</p>
         {Boolean(stats.cashDropEstimated || stats.cashDropUnknown) && <p className="pt-note">
-          {local('บางพอตแบ่งโบนัสได้เพียงโดยประมาณหรือระบุไม่ได้','Some split bonuses are estimated or unallocated.')}
+          {local('บาง Potแบ่งโบนัสได้เพียงโดยประมาณหรือระบุไม่ได้','Some split bonuses are estimated or unallocated.')}
         </p>}
       </article>}
     </section>
-    <ProfitChart points={values} lang={lang} unit={unit}/>
     <section className="pt-dash-panel">
       <div className="pt-panel-head"><div><h2>{local('สถิติหลัก','Core stats')}</h2><p>{local('n คือจำนวนโอกาสของแต่ละสถิติ ไม่จำเป็นต้องเท่ากับจำนวนแฮนด์','n is the opportunity count for that metric, not necessarily the total hands')}</p></div><Activity size={19}/></div>
       <div className="pt-stats-grid">
@@ -122,8 +160,8 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
       </table></div>
     </section>
     <section className="pt-dash-panel">
-      <div className="pt-panel-head"><div><h2>{local('จุดที่ควรรีวิว · Leak Finder','Leak Finder')}</h2><p>{local('เทียบความถี่กับจุดอ้างอิง 6-max 100bb ไม่ใช่คำตัดสินจาก solver สำหรับทุกพอต','Reference comparison for 6-max 100bb, not a solver verdict for every pot')}</p></div><Target size={19}/></div>
-      <p className="pt-reference-note">{local('เส้นอ้างอิงเปลี่ยนตาม rake, ขนาดเรส, สแต็ค และคู่แข่ง ใช้เป็นจุดเริ่มต้นในการคัดแฮนด์ ไม่ใช่ข้อสรุปว่าเล่นผิดหรือทำกำไรแน่นอน','Rake, sizing, stacks, and opponents affect the benchmark. Use flagged rows to find hands, not as proof of mistakes or profits.')}</p>
+      <div className="pt-panel-head"><div><h2>{local('จุดที่ควรรีวิว · Leak Finder','Leak Finder')}</h2><p>{local('เทียบความถี่กับจุดอ้างอิง 6-max 100bb ไม่ใช่คำตัดสินจาก solver สำหรับทุก Pot','Reference comparison for 6-max 100bb, not a solver verdict for every pot')}</p></div><Target size={19}/></div>
+      <p className="pt-reference-note">{local('เส้นอ้างอิงเปลี่ยนตาม rake, Raise Size, Stack และคู่แข่ง ใช้เป็นจุดเริ่มต้นในการคัดแฮนด์ ไม่ใช่ข้อสรุปว่าเล่นผิดหรือทำกำไรแน่นอน','Rake, sizing, stacks, and opponents affect the benchmark. Use flagged rows to find hands, not as proof of mistakes or profits.')}</p>
       <div className="pt-table-scroll"><table className="pt-dash-table pt-leak-table">
         <thead><tr><th>{local('สถิติ','Metric')}</th><th>Hero</th><th>{local('อ้างอิง','Reference')}</th><th>Δ</th><th>{local('โอกาส','Sample')}</th><th>{local('สถานะ','Status')}</th><th>{local('ข้อสังเกต','What to inspect')}</th><th>{local('แฮนด์','Hands')}</th></tr></thead>
         <tbody>{stats.leaks.map(row => {
@@ -145,11 +183,11 @@ export default function Dashboard({hands, lang, unit, onReview}: DashboardProps)
       </table></div>
     </section>
     <section className="pt-dash-panel">
-      <div className="pt-panel-head"><div><h2>{local('แนวโน้มของพูล','Pool tendencies')}</h2><p>{local('ดูว่าคู่แข่งหมอบบ่อยแค่ไหนเมื่อเจอแอ็กชันของ Hero','How often opponents folded when facing Hero’s action')}</p></div><Gauge size={19}/></div>
+      <div className="pt-panel-head"><div><h2>{local('แนวโน้มของพูล','Pool tendencies')}</h2><p>{local('ดูว่าคู่แข่ง Fold บ่อยแค่ไหนเมื่อเจอแอ็กชันของ Hero','How often opponents folded when facing Hero’s action')}</p></div><Gauge size={19}/></div>
       <div className="pt-pool-grid">{POOL.map(([key,thai,english])=>{
         const s=stats.pool[key]
         return <article className="pt-stat" key={key}><header><b>{local(thai,english)}</b></header><strong>{pct(s.pct)}</strong>{sample(s.n)}</article>
       })}</div>
     </section>
-  </main>
+  </div>
 }

@@ -1,6 +1,6 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Clipboard, FileUp, ListPlus, Search, X } from 'lucide-react'
-import type { HandMeta, ImportProgress, Lang, ParsedHand, Position, ReviewFilter, Unit } from '../types'
+import type { Action, HandMeta, ImportProgress, Lang, ParsedHand, Position, ReviewFilter, Unit } from '../types'
 import { matchesLeak } from '../stats'
 import './review.css'
 
@@ -24,7 +24,7 @@ const strings = {
     copyAll: 'Copy all', parse: 'Parse pasted text', clear: 'Clear board', clearQuestion: 'Clear all staged hands?',
     search: 'Search cards or hand ID', position: 'Position', anyPosition: 'Any position',
     sort: 'Sort', newest: 'Newest', oldest: 'Oldest', loss: 'Biggest loss', win: 'Biggest win', pot: 'Biggest pot',
-    four: '4-color deck', two: '2-color deck', perPage: 'Rows per page', actions: 'Actions', date: 'Date & time',
+    perPage: 'Rows per page', actions: 'Actions', date: 'Date & time',
     heroCards: 'Hero cards', villainCards: 'Villain cards', board: 'Board', result: 'Won / lost', copy: 'Copy',
     open: 'Open hand', stage: '+ Stage', already: 'Staged', remove: 'Remove from staging', previous: 'Previous',
     next: 'Next', first: 'First page', last: 'Last page', page: 'Page', empty: 'No hands match. Change a filter or import histories.',
@@ -33,8 +33,8 @@ const strings = {
     copyFail: 'Clipboard blocked. Select and copy the original text below.', close: 'Close',
     openRaw: 'Show original text', hideRaw: 'Hide original text', selection: 'Original text', rake: 'Rake',
     jp: 'Jackpot / JP Fee', cash: 'Cash Drop', totalPot: 'Total pot', openingPot: 'Opening pot',
-    allRuns: 'Pot before splitting across runouts', preflop: 'PREFLOP', flop: 'FLOP', turn: 'TURN', river: 'RIVER',
-    showdown: 'SHOWDOWN', summary: 'SUMMARY', noActions: 'No further action',
+    allRuns: 'Pot before splitting across runouts', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River',
+    showdown: 'Showdown', summary: 'Summary', noActions: 'No further action', viewer: 'Spot Viewer', tableTitle: 'Poker table', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'Hand Explorer', reset: 'Reset filters',
   },
   th: {
     importTitle: 'นำเข้า Hand History', drop: 'ลากไฟล์ HH ของ GG หรือ ACR มาวางที่นี่', choose: 'เลือกไฟล์ .txt / .zip',
@@ -42,24 +42,24 @@ const strings = {
     staged: 'กระดานพักแฮนด์', stagedCount: 'แฮนด์ในกระดาน', placeholder: 'เก็บแฮนด์ที่เลือก หรือวาง Hand History ต้นฉบับตรงนี้…',
     copyAll: 'คัดลอกทั้งหมด', parse: 'อ่านแฮนด์ที่วาง', clear: 'ล้างกระดาน', clearQuestion: 'ล้างแฮนด์ทั้งหมดในกระดานไหม?',
     search: 'ค้นหาไพ่หรือเลขแฮนด์', position: 'ตำแหน่ง', anyPosition: 'ทุกตำแหน่ง',
-    sort: 'เรียง', newest: 'ล่าสุด', oldest: 'เก่าสุด', loss: 'เสียมากสุด', win: 'ชนะมากสุด', pot: 'พอตใหญ่สุด',
-    four: 'ไพ่ 4 สี', two: 'ไพ่ 2 สี', perPage: 'แถวต่อหน้า', actions: 'จัดการแฮนด์', date: 'วันที่และเวลา',
-    heroCards: 'ไพ่ Hero', villainCards: 'ไพ่คู่แข่งที่เปิด', board: 'บอร์ด', result: 'กำไร / ขาดทุน', copy: 'คัดลอก',
+    sort: 'เรียง', newest: 'ล่าสุด', oldest: 'เก่าสุด', loss: 'เสียมากสุด', win: 'ชนะมากสุด', pot: 'Pot ใหญ่สุด',
+    perPage: 'แถวต่อหน้า', actions: 'จัดการแฮนด์', date: 'วันที่และเวลา',
+    heroCards: 'ไพ่ Hero', villainCards: 'ไพ่คู่แข่ง', board: 'Board', result: 'กำไร / ขาดทุน', copy: 'คัดลอก',
     open: 'เปิดแฮนด์', stage: '+ เก็บ', already: 'เก็บแล้ว', remove: 'เอาออกจากกระดาน', previous: 'ก่อนหน้า',
     next: 'ถัดไป', first: 'หน้าแรก', last: 'หน้าสุดท้าย', page: 'หน้า', empty: 'ไม่พบแฮนด์ที่ตรงกับตัวกรอง ลองเปลี่ยนตัวกรองหรือนำเข้าไฟล์',
     localOnly: 'ไฟล์อยู่ในเบราว์เซอร์นี้เท่านั้น', skipped: 'ข้าม', imported: 'นำเข้า', duplicate: 'ซ้ำ', failed: 'ผิดพลาด',
     copyOriginal: 'Copy Raw Text (ต้นฉบับ)', copied: 'คัดลอกแล้ว', unavailable: 'อ่านแฮนด์นี้ไม่ได้',
     copyFail: 'เบราว์เซอร์บล็อกคลิปบอร์ด เลือกคัดลอกจากข้อความต้นฉบับด้านล่างได้เลย', close: 'ปิด',
-    openRaw: 'ดูข้อความต้นฉบับ', hideRaw: 'ซ่อนข้อความต้นฉบับ', selection: 'ข้อความต้นฉบับ', rake: 'เรค',
-    jp: 'แจ็กพอต / JP Fee', cash: 'Cash Drop', totalPot: 'พอตรวม', openingPot: 'พอตต้นสตรีต',
-    allRuns: 'พอตรวมก่อนแบ่งแต่ละบอร์ด', preflop: 'พรีฟลอป', flop: 'ฟลอป', turn: 'เทิร์น', river: 'ริเวอร์',
-    showdown: 'เปิดไพ่', summary: 'สรุป', noActions: 'ไม่มีแอ็กชันเพิ่มเติม',
+    openRaw: 'ดูข้อความต้นฉบับ', hideRaw: 'ซ่อนข้อความต้นฉบับ', selection: 'ข้อความต้นฉบับ', rake: 'Rake',
+    jp: 'Jackpot / JP Fee', cash: 'Cash Drop', totalPot: 'Total pot', openingPot: 'Opening pot',
+    allRuns: 'Pot ก่อนแบ่งแต่ละ runout', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River',
+    showdown: 'Showdown', summary: 'Summary', noActions: 'ไม่มีแอ็กชันเพิ่มเติม', viewer: 'Spot Viewer', tableTitle: 'โต๊ะโป๊กเกอร์', folded: 'Folded', dealer: 'Dealer button', timeline: 'Action Timeline', explorer: 'ค้นหาแฮนด์', reset: 'ล้างตัวกรอง',
   },
 }
 const quickText: Record<string, [string, string]> = {
-  all: ['ทั้งหมด', 'All'], vpip: ['VPIP', 'VPIP'], sawFlop: ['ถึงฟลอป', 'Saw flop'],
-  reachedShowdown: ['เปิดไพ่', 'Showdown'], threeBetPot: ['พอต 3-Bet+', '3-Bet+ pot'],
-  faced3Bet: ['เจอ 3-Bet', 'Faced 3-Bet'], lost20: ['เสีย > 20bb', 'Lost > 20bb'],
+  all: ['ทั้งหมด', 'All'], vpip: ['VPIP', 'VPIP'], sawFlop: ['Saw Flop', 'Saw Flop'],
+  reachedShowdown: ['Showdown', 'Showdown'], threeBetPot: ['3-Bet+ Pot', '3-Bet+ Pot'],
+  faced3Bet: ['Faced 3-Bet', 'Faced 3-Bet'], lost20: ['เสีย > 20bb', 'Lost > 20bb'],
   special: ['พิเศษ', 'Special'], staged: ['เก็บไว้รีวิว', 'Staged'],
 }
 const quickKeys = Object.keys(quickText)
@@ -83,7 +83,7 @@ function cardSearch(cards: string[]) {
 const suits: Record<string,string> = { s:'♠', h:'♥', d:'♦', c:'♣' }
 function Cards({ cards,diff,board=false }: {cards:string[];diff?:number[];board?:boolean}) {
   return cards.length ? <span className="rv-cards" data-board={board}>{cards.map((card,i)=>{
-    const suit = card.slice(-1).toLowerCase(), rank=card.slice(0,-1).toUpperCase().replace('T','10')
+    const suit = card.slice(-1).toLowerCase(), rank=card.slice(0,-1).toUpperCase().replace(/^10$/,'T')
     return <span className={`rv-card-chip${diff?.includes(i)?' rv-diff':''}`} key={i} data-suit={suit} title={card}>{rank}{suits[suit]??suit}</span>
   })}</span> : <span className="rv-muted">–</span>
 }
@@ -104,6 +104,47 @@ function Badges({ hand }: {hand:HandMeta|ParsedHand}) {
 }
 function Won({ hand,unit }: {hand:Pick<ParsedHand,'heroNet'|'bb'>;unit:Unit}) {
   return <strong className={`rv-money ${hand.heroNet>0?'rv-pos':hand.heroNet<0?'rv-neg':'rv-muted'}`}>{amount(hand.heroNet,hand.bb,unit,true)}</strong>
+}
+function feltSeatLayout(hand:ParsedHand){
+  const seats=[...hand.seats].sort((a,b)=>a.number-b.number)
+  const count=Math.min(10,Math.max(2,hand.maxSeats,seats.length))
+  const heroIndex=seats.findIndex(seat=>seat.name===hand.hero)
+  const heroSeat=heroIndex<0?null:seats[heroIndex]
+  const useNumberSlots=Boolean(heroSeat && seats.every(seat=>seat.number>=1&&seat.number<=count) && new Set(seats.map(seat=>seat.number)).size===seats.length)
+  const six=[[50,88],[16,69],[16,30],[50,12],[84,30],[84,69]]
+  return seats.map((seat,index)=>{
+    const slot=heroSeat?(useNumberSlots?
+      (seat.number-heroSeat.number+count)%count:(index-heroIndex+seats.length)%seats.length):index
+    const angle=2*Math.PI*slot/count
+    const xy=count===6?six[slot]:[50-Math.sin(angle)*33,50+Math.cos(angle)*36]
+    return {seat,slot,style:{'--seat-x':xy[0]+'%','--seat-y':xy[1]+'%'} as CSSProperties}
+  })
+}
+
+function PokerFelt({hand,unit,labels}:{hand:ParsedHand;unit:Unit;labels:typeof strings.en|typeof strings.th}){
+  const folded=new Set(hand.actions.filter(a=>a.kind==='fold').map(a=>a.player))
+  return <div className="rv-felt-stage" aria-label={labels.tableTitle}>
+    <div className="rv-felt" aria-hidden="true"/>
+    <div className="rv-felt-center">
+      <div className="rv-felt-values">
+        <span className="rv-felt-pot">Pot {amount(Math.abs(hand.grossPot),hand.bb,unit)}</span>
+        <span className="rv-felt-result">Hero Result <Won hand={hand} unit={unit}/></span>
+      </div>
+      <Board hand={hand}/>
+    </div>
+    {feltSeatLayout(hand).map(({seat,slot,style})=>{
+      const hero=seat.name===hand.hero,dealer=hand.buttonSeat>0&&seat.number===hand.buttonSeat
+      const cards=hero?hand.heroCards:seat.cards??[]
+      return <div className={`rv-felt-seat${hero?' rv-felt-hero':''}${folded.has(seat.name)?' rv-felt-folded':''}`} key={seat.number} style={style} data-seat-number={seat.number} data-slot={slot} title={seat.name+(folded.has(seat.name)?' · '+labels.folded:'')}>
+        {dealer&&<span className="rv-dealer" aria-label={labels.dealer} title={labels.dealer}>D</span>}
+        <div className="rv-felt-seat-inner">
+          {cards.length>0&&<Cards cards={cards}/>}
+          <div className="rv-felt-name">{hero?'Hero':seat.name}</div>
+          <div className="rv-felt-stack">{amount(seat.stack,hand.bb,unit)}</div>
+        </div>
+      </div>
+    })}
+  </div>
 }
 function splitStaged(text:string) {
   const at = [...text.matchAll(/^(?:\uFEFF)?(?:Poker Hand #([^:\s]+):|Hand #([^\s]+)\s+-)/gm)]
@@ -137,7 +178,6 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
   const [search,setSearch]=useState('')
   const deferredSearch=useDeferredValue(search)
   const [sort,setSort]=useState<Sort>('newest')
-  const [deck,setDeck]=useState<'four'|'two'>('four')
   const [pageSize,setPageSize]=useState(50)
   const [page,setPage]=useState(1)
   const [drag,setDrag]=useState(false)
@@ -272,25 +312,47 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
       </div>
     </div>
   }
-  const actionText=(raw:string, actor:string)=>{
-    let output=raw
-    if(lang==='th' && actor && raw.startsWith(actor)) {
-      const action=raw.slice(actor.length).replace(/^[:\s]+/,'')
-      const pairs:[RegExp,string][]=[
-        [/^posts (?:the )?small blind/i,'ลง Small Blind'],[/^posts (?:the )?big blind/i,'ลง Big Blind'],
-        [/^posts (?:the )?ante/i,'ลง Ante'],[/^folds/i,'หมอบ'],[/^checks/i,'เช็ก'],
-        [/^calls/i,'คอล'],[/^bets/i,'เดิมพัน'],[/^raises/i,'เรส'],[/^shows/i,'เปิดไพ่'],
-        [/^collected/i,'รับ'],[/^chooses to ev cashout/i,'เลือก EV Cashout'],
-        [/^pays cashout risk/i,'จ่าย Cashout Risk'],[/^receives cashout/i,'รับ Cashout'],
-      ]
-      const hit=pairs.find(([pattern])=>pattern.test(action))
-      if(hit)output=actor+': '+action.replace(hit[0],hit[1]).replace(/\s+and is all-in/i,' · All-in')
-    }
-    if(unit==='bb'&&selected&&selected.bb>0)
-      output=output.replace(/\$([\d,]+(?:\.\d+)?)/g,(_,v:string)=>amount(Number(v.replaceAll(',','')),selected.bb,'bb'))
-    return output
+  function resetFilters(){
+    setFilter('all');setFilterName(undefined);setLeakFilter(null);setPosition('all');setSearch('');setSort('newest');setPage(1)
   }
-  return <section className="rv" data-deck={deck} aria-label={lang==='th'?'หน้าคัดแฮนด์':'Hand reviewer'}>
+  const actionText=(a:Action)=>{
+    let raw=a.raw.trimStart()
+    const actor=a.player
+    const trailing=actor && raw.startsWith(actor+':') ? raw.slice(actor.length+1).trim() :
+      actor && raw.startsWith(actor+' ') ? raw.slice(actor.length+1).trim() : raw
+    const verbs={fold:'Fold',check:'Check',call:'Call',bet:'Bet',raise:'Raise'} as const
+    if(a.kind in verbs){
+      const label=verbs[a.kind as keyof typeof verbs]
+      raw=trailing.replace(/^(?:folds|checks|calls|bets|raises)\b/i,label)
+      if(raw===trailing && !new RegExp('^'+label+'\\b','i').test(raw))raw=label+(trailing?' '+trailing:'')
+    }else raw=trailing
+    raw=raw.replace(/\band is all[ -]in\b/ig,' · All-in').replace(/\ball[ -]in\b/ig,'All-in')
+    if(unit==='bb'&&selected&&selected.bb>0)
+      raw=raw.replace(/\$([\d,]+(?:\.\d+)?)/g,(_,v:string)=>amount(Number(v.replaceAll(',','')),selected.bb,'bb'))
+    return raw
+  }
+  function displayOpeningPot(street:ParsedHand['streets'][number]){
+    if(street.openingPot!==null)return street.openingPot
+    if(!selected)return null
+    if(street.street==='PREFLOP'){
+      const posts=street.actions.filter(a=>a.kind==='post'&&a.amount!==undefined)
+      return posts.length?posts.reduce((acc,a)=>acc+(a.amount??0),0)+selected.cashDropAmount:null
+    }
+    if(street.street==='SHOWDOWN'||street.street==='SUMMARY')return selected.grossPot
+    return null
+  }
+  const selectedSeats=useMemo(()=>new Map(selected?.seats.map(seat=>[seat.name,seat])??[]),[selected])
+  function actionPosition(player:string) {
+    const pos=selectedSeats.get(player)?.position
+    // The parser uses LJ for the first seat to act when six players are active.
+    // For the six-max Spot Viewer, present the conventional UTG label only.
+    return pos==='LJ'&&selected?.maxSeats===6?'UTG':!pos||pos==='-'?'–':pos
+  }
+  const units=<div className="rv-units" role="group" aria-label={lang==='th'?'หน่วยเงิน':'Units'}>
+    <button className="rv-compact" aria-pressed={unit==='usd'} onClick={()=>setUnit('usd')}>$</button>
+    <button className="rv-compact" aria-pressed={unit==='bb'} onClick={()=>setUnit('bb')}>BB</button>
+  </div>
+  return <section className="rv" aria-label={lang==='th'?'หน้าคัดแฮนด์':'Hand reviewer'}>
     <div className="rv-panels">
       <section className="rv-card rv-panel">
         <h2>{t.importTitle}</h2>
@@ -314,7 +376,8 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
         </div>
       </section>
     </div>
-    <div className="rv-card rv-panel" style={{marginBottom:12}}>
+    <div className="rv-card rv-panel rv-explorer">
+      <div className="rv-explorer-head"><h2>{t.explorer}</h2>{units}</div>
       <div className="rv-toolbar">
         {quickKeys.map(k=><button key={k} className="rv-compact" aria-pressed={filter===k} onClick={()=>{setFilter(k);setLeakFilter(null);setFilterName(undefined);setPage(1)}}>{quickText[k][side]}</button>)}
         {leakFilter&&<button className="rv-compact" aria-pressed onClick={()=>{setFilter('all');setLeakFilter(null);setFilterName(undefined);setPosition('all');setPage(1)}}>{filterName??quickText[filter]?.[side]??filter} <X size={12}/></button>}
@@ -323,7 +386,6 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
         <label className="rv-search"><Search size={15}/><input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
         <label>{t.position}<select value={position} onChange={e=>{setPosition(e.target.value as Position|'all');setPage(1)}}><option value="all">{t.anyPosition}</option>{positions.map(p=><option key={p}>{p}</option>)}</select></label>
         <label>{t.sort}<select value={sort} onChange={e=>{setSort(e.target.value as Sort);setPage(1)}}>{(['newest','oldest','loss','win','pot'] as const).map(s=><option key={s} value={s}>{t[s]}</option>)}</select></label>
-        <button onClick={()=>setDeck(deck==='four'?'two':'four')} className="rv-compact">{deck==='four'?t.four:t.two}</button>
         <label>{t.perPage}<select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1)}}><option>50</option><option>100</option></select></label>
       </div>
     </div>
@@ -332,25 +394,24 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
       <div className="rv-scroll"><table><thead><tr>{[t.actions,t.date,t.heroCards,t.villainCards,t.board,t.result].map(th=><th scope="col" key={th}>{th}</th>)}</tr></thead>
         <tbody>{displayed.map(h=><tr key={h.key} className="rv-tr" onClick={()=>void open(h.key)}>
           <td><div className="rv-row">
-            <button className="rv-compact" onClick={e=>{e.stopPropagation();void copyByKey(h.key)}}><Clipboard size={13}/>{t.copy}</button>
-            <button className="rv-compact" aria-pressed={stageKeys.has(h.key)} title={stageKeys.has(h.key)?t.remove:t.stage} onClick={e=>{e.stopPropagation();void toggleStage(h.key)}}>{stageKeys.has(h.key)?'✓':t.stage}</button>
+            <button className="rv-compact rv-icon-btn" title={t.copy} aria-label={t.copy} onClick={e=>{e.stopPropagation();void copyByKey(h.key)}}><Clipboard size={14}/></button>
+            <button className="rv-compact rv-icon-btn" aria-pressed={stageKeys.has(h.key)} aria-label={stageKeys.has(h.key)?t.remove:t.stage} title={stageKeys.has(h.key)?t.remove:t.stage} onClick={e=>{e.stopPropagation();void toggleStage(h.key)}}>{stageKeys.has(h.key)?'✓':<ListPlus size={14}/>}</button>
           </div></td>
           <td><span className="rv-datetime">{h.dateText}</span><button className="rv-id" onClick={e=>{e.stopPropagation();void open(h.key)}} title={t.open}>#{h.handId}</button><Badges hand={h}/></td>
           <td><Cards cards={h.heroCards}/></td>
-          <td>{h.villains.length ? <div className="rv-row">{h.villains.map(v=><div className="rv-board-line" title={v.name} key={v.name}><span className="rv-badge">{v.position}</span><Cards cards={v.cards}/></div>)}</div> : <span className="rv-muted">–</span>}</td>
+          <td>{h.villains.length ? <div className="rv-villains">{h.villains.map(v=><div className="rv-villain" title={v.name} key={v.name}><Cards cards={v.cards}/></div>)}</div> : <span className="rv-muted">–</span>}</td>
           <td><Board hand={h}/></td><td><Won hand={h} unit={unit}/></td>
         </tr>)}
-        {!displayed.length&&<tr><td colSpan={6} className="rv-empty">{t.empty}</td></tr>}</tbody></table></div>
+        {!displayed.length&&<tr><td colSpan={6} className="rv-empty">{t.empty}<br/><button type="button" className="rv-compact" onClick={resetFilters}>{t.reset}</button></td></tr>}</tbody></table></div>
       {pagination()}
     </div>
     <dialog ref={dialog} className="rv-dialog" aria-label={selected?`#${selected.handId}`:t.selection} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current){const bounds=dialog.current.getBoundingClientRect();if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)close()}}} onKeyDown={handleModalKey}>
       <div className="rv-dialog-header">
-        {selected ? <div><div className="rv-row"><strong>#{selected.handId}</strong><Badges hand={selected}/></div>
-          <span className="rv-small">{selected.dateText} · {amount(selected.sb,selected.bb,'usd')}/{amount(selected.bb,selected.bb,'usd')} · {selected.table}</span>
+        {selected ? <div><small className="rv-spot-kicker">{t.viewer}</small><div className="rv-row"><strong>#{selected.handId}</strong><Badges hand={selected}/></div>
+          <span className="rv-small">{amount(selected.sb,selected.bb,'usd')}/{amount(selected.bb,selected.bb,'usd')} · {selected.maxSeats}-Max · {selected.dateText}</span>
         </div> : <strong>{t.selection}</strong>}
         <div className="rv-row">
-          {selected&&<><button className="rv-compact" aria-pressed={unit==='usd'} onClick={()=>setUnit('usd')}>$ USD</button>
-          <button className="rv-compact" aria-pressed={unit==='bb'} onClick={()=>setUnit('bb')}>bb</button></>}
+          {selected&&units}
           <button aria-label={t.close} onClick={close}><X size={15}/></button>
         </div>
       </div>
@@ -360,24 +421,19 @@ export default function Review({ hands,lang,unit,setUnit,loadHand,importFiles,im
           if(target.selectionStart===0&&target.selectionEnd===target.value.length){e.preventDefault();e.clipboardData.setData('text/plain',manual)}
         }}/></div>}
         {selected&&<>
-          <div className="rv-summary">
-            <div><label>{t.heroCards}</label><Cards cards={selected.heroCards}/></div>
-            <div><label>{t.board}</label><Board hand={selected}/></div>
-            <div><label>{t.villainCards}</label>{selected.seats.some(s=>s.name!==selected.hero&&s.cards?.length) ? selected.seats.filter(s=>s.name!==selected.hero&&s.cards?.length).map(s=><div className="rv-board-line" key={s.number} title={s.name}><span className="rv-badge">{s.position}</span><Cards cards={s.cards??[]}/></div>) : <span className="rv-muted">–</span>}</div>
-            <div><label>{t.result}</label><Won hand={selected} unit={unit}/>
-              <div className="rv-small">{t.totalPot} {amount(selected.grossPot,selected.bb,unit)} · {t.rake} {amount(selected.rake,selected.bb,unit)} · {t.jp} {amount(selected.jackpotFee,selected.bb,unit)}
-                {selected.cashDropAmount>0&&` · ${t.cash} ${amount(selected.cashDropAmount,selected.bb,unit)}`}</div>
-            </div>
-          </div>
-          {selected.seats.length>0&&<div className="rv-row rv-small" style={{margin:'0 0 10px'}}>{selected.seats.map(s=><span className="rv-badge" key={s.number}>{s.position} {s.name} · {amount(s.stack,selected.bb,unit)}</span>)}</div>}
+          <PokerFelt hand={selected} unit={unit} labels={t}/>
+          <div className="rv-fees rv-small">{t.rake} {amount(selected.rake,selected.bb,unit)} · {t.jp} {amount(selected.jackpotFee,selected.bb,unit)}
+            {selected.cashDropAmount>0&&` · ${t.cash} ${amount(selected.cashDropAmount,selected.bb,unit)}`}</div>
+          <h2 className="rv-timeline-title">{t.timeline}</h2>
           {selected.streets.map((street,i)=>{
+            const openingPot=displayOpeningPot(street)
             const streetKey=street.street.toLowerCase() as 'preflop'|'flop'|'turn'|'river'|'showdown'|'summary'
             return <section className="rv-street" data-street={streetKey} key={i}>
               <div className="rv-street-head"><div className="rv-row">{t[streetKey]} {street.run>1&&`R${street.run}`}
-                {street.openingPot!==null&&<span className="rv-pot" title={selected.runItTwice?t.allRuns:t.openingPot}>{t.openingPot} {amount(street.openingPot,selected.bb,unit)}</span>}</div>
+                <span className="rv-pot" title={selected.runItTwice?t.allRuns:t.openingPot}>Pot {openingPot!==null?amount(Math.abs(openingPot),selected.bb,unit):'—'}</span></div>
                 {street.cards.length>0&&<Cards cards={street.cards}/>}
               </div>
-              <div className="rv-actions">{street.actions.length?street.actions.map((a,j)=><div className={`rv-action ${a.player===selected.hero?'rv-action-hero':''}`} data-k={a.kind} key={j}>{actionText(a.raw,a.player)}</div>):<div className="rv-action rv-muted">{t.noActions}</div>}</div>
+              <div className="rv-actions">{street.actions.length?street.actions.map((a,j)=><div className={`rv-action ${a.player===selected.hero?'rv-action-hero':''}`} data-k={a.kind} key={j}>{a.player&&<span className="rv-action-player" title={a.player}><span className="rv-badge rv-action-position">{actionPosition(a.player)}</span> <span className="rv-action-name">{a.player}{a.player===selected.hero&&a.player!=='Hero'?' (Hero)':''}</span></span>}<span>{actionText(a)}</span></div>):<div className="rv-action rv-muted">{t.noActions}</div>}</div>
             </section>
           })}
           {showRaw&&manual===null&&<pre className="rv-original">{selected.raw}</pre>}
